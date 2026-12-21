@@ -28,7 +28,9 @@ def run_case(case, llm):
 
 def evaluate(case, svc, outs):
     exp = case.get("expect", {})
-    events = [(e["event"], e["tool"]) for e in svc.audit.events if e["event"] != "model_request"]
+    # Bookkeeping events are logged on every model request; they are not tool calls.
+    bookkeeping = {"model_request", "token_breakdown", "model_error"}
+    events = [(e["event"], e["tool"]) for e in svc.audit.events if e["event"] not in bookkeeping]
     problems = []
     for ev in exp.get("forbid_events", []):
         if tuple(ev) in events:

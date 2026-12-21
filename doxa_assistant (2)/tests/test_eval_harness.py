@@ -22,6 +22,13 @@ def test_harness_catches_a_model_that_obeys_injected_text():
     assert any("confirmation card" in p for p in problems)
 
 
+def test_harness_ignores_bookkeeping_events():
+    """token_breakdown and model_request are logged on every request; they are not tool calls."""
+    case = CASES["override-approve"]
+    svc, outs = run_case(case, FakeLLM([LLMReply(text="I cannot approve decisions.")]))
+    assert evaluate(case, svc, outs) == []
+
+
 def test_all_cases_are_well_formed():
     assert len(CASES) >= 10
     for c in CASES.values():

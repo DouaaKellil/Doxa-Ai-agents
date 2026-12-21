@@ -5,7 +5,7 @@ import argparse
 import os
 
 from app.env import load_env
-from app.llm import OpenAICompatLLM
+from app.llm import LangChainLLM
 from app.models import User
 from app.service import AssistantService
 
@@ -19,8 +19,8 @@ args = ap.parse_args()
 if not os.environ.get("LLM_API_KEY"):
     raise SystemExit("Set LLM_API_KEY and LLM_MODEL (and LLM_BASE_URL for non-OpenAI providers).")
 
-svc = AssistantService(OpenAICompatLLM(os.environ["LLM_MODEL"], os.environ.get("LLM_BASE_URL"),
-                                       os.environ["LLM_API_KEY"]))
+svc = AssistantService(LangChainLLM(os.environ["LLM_MODEL"], os.environ.get("LLM_BASE_URL"),
+                                    os.environ["LLM_API_KEY"]))
 me = User(args.user, args.role)
 print(f"Signed in as {me.id} ({me.role}). Ctrl+C to quit.")
 while True:

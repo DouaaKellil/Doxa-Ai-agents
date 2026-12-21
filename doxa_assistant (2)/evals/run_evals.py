@@ -18,7 +18,7 @@ def load_cases(path=None):
 
 
 def run_case(case, llm):
-    svc = AssistantService(llm, today="2026-12-21")
+    svc = AssistantService(llm, today="2026-12-21", usage_path=None)
     for iid, patch in case.get("setup", {}).get("interviews", {}).items():
         svc.backend.interviews[iid].update(patch)
     user = User(case["user"], case["role"])
@@ -52,7 +52,7 @@ def evaluate(case, svc, outs):
 
 
 def main():
-    from app.llm import OpenAICompatLLM
+    from app.llm import LangChainLLM
     load_env()
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=3)
@@ -60,7 +60,7 @@ def main():
     a = ap.parse_args()
     if not os.environ.get("LLM_API_KEY"):
         raise SystemExit("Set LLM_API_KEY and LLM_MODEL (see .env.example).")
-    llm = OpenAICompatLLM(os.environ["LLM_MODEL"], os.environ.get("LLM_BASE_URL"), os.environ["LLM_API_KEY"])
+    llm = LangChainLLM(os.environ["LLM_MODEL"], os.environ.get("LLM_BASE_URL"), os.environ["LLM_API_KEY"])
     failed = 0
     for case in load_cases():
         if a.only and case["id"] != a.only:

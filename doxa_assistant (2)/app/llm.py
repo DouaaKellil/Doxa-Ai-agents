@@ -1,5 +1,6 @@
 """Thin LLM client. Swap providers here and nowhere else."""
-import json
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_openai import ChatOpenAI
 
 from .models import LLMReply, ToolCall
 
@@ -25,37 +26,43 @@ class FakeLLM:
         return LLMReply(text="(script ended)")
 
 
-class OpenAICompatLLM:
-    """Works with any OpenAI-compatible endpoint (OpenAI, Groq, OpenRouter, Gemini compat, Ollama...).
-    Not tested in this starter: try it with your own key and base_url."""
+class LangChainLLM:
+    """LangChain ChatOpenAI adapter. The service still checks and runs every tool call."""
 
     def __init__(self, model, base_url=None, api_key=None):
-        from openai import OpenAI
-        self.client = OpenAI(base_url=base_url, api_key=api_key)
-        self.model = model
+        self.llm = ChatOpenAI(model=model, base_url=base_url, api_key=api_key)
+
+    @staticmethod
+    def _messages(system, messages):
+        out = [SystemMessage(content=system)]
+        for m in messages:
+            if m["role"] == "assistant":
+                calls = [
+                    {"name": c.name, "args": c.args, "id": c.id, "type": "tool_call"}
+                    for c in (m.get("tool_calls") or [])
+                ]
+                out.append(AIMessage(content=m.get("content") or "", tool_calls=calls))
+            elif m["role"] == "tool":
+                out.append(ToolMessage(content=m.get("content") or "",
+                                       tool_call_id=m.get("tool_call_id", "")))
+            else:
+                out.append(HumanMessage(content=m.get("content") or ""))
+        return out
 
     def chat(self, system, messages, tools, max_tokens=None):
-        msgs = [{"role": "system", "content": system}]
-        for m in messages:
-            if m["role"] == "assistant" and m.get("tool_calls"):
-                msgs.append({
-                    "role": "assistant",
-                    "content": m.get("content") or None,
-                    "tool_calls": [{"id": c.id, "type": "function",
-                                    "function": {"name": c.name, "arguments": json.dumps(c.args)}}
-                                   for c in m["tool_calls"]],
-                })
-            elif m["role"] == "assistant":
-                msgs.append({"role": "assistant", "content": m.get("content") or ""})
-            else:
-                msgs.append({k: m[k] for k in ("role", "content", "tool_call_id") if k in m})
-        kwargs = {"model": self.model, "messages": msgs,
-                  "tools": [{"type": "function", "function": t} for t in tools] or None}
-        if max_tokens:
-            kwargs["max_tokens"] = max_tokens
-        resp = self.client.chat.completions.create(**kwargs)
-        msg = resp.choices[0].message
-        calls = [ToolCall(c.id, c.function.name, json.loads(c.function.arguments or "{}"))
-                 for c in (msg.tool_calls or [])]
-        usage = getattr(getattr(resp, "usage", None), "total_tokens", 0) or 0
-        return LLMReply(text=msg.content or "", tool_calls=calls, usage=usage)
+        kwargs = {"max_completion_tokens": max_tokens} if max_tokens else {}
+        bound = self.llm.bind_tools(tools, **kwargs) if tools else self.llm.bind(**kwargs)
+        reply = bound.invoke(self._messages(system, messages))
+        calls = [
+            ToolCall(call["id"], call["name"], call.get("args") or {})
+            for call in (reply.tool_calls or [])
+        ]
+        usage = (getattr(reply, "usage_metadata", None) or {}).get("total_tokens", 0) or 0
+        if not usage:
+            token_usage = (getattr(reply, "response_metadata", None) or {}).get("token_usage", {})
+            usage = token_usage.get("total_tokens", 0) or 0
+        text = reply.content if isinstance(reply.content, str) else str(reply.content)
+        return LLMReply(text=text, tool_calls=calls, usage=usage)
+
+
+OpenAICompatLLM = LangChainLLM

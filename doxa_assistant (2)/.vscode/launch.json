@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Chat as Sofia (internal evaluator)",
+      "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/cli.py",
+      "args": ["--user", "sofia", "--role", "internal_evaluator"],
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Chat as Mehdi (assessor)",
+      "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/cli.py",
+      "args": ["--user", "mehdi", "--role", "assessor"],
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Run evals (3 runs each)",
+      "type": "debugpy", "request": "launch",
+      "module": "evals.run_evals",
+      "args": ["--runs", "3"],
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+pytest
+openai   # only needed for cli.py with a real model

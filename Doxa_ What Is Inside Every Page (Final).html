@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Doxa: What Is Inside Every Page (Final)</title>
+<meta name="claude:search" content="Final page-by-page content inventory for the Doxa recruitment system from Training Camp XIII. Candidates have no account and are contacted by email with one-click Yes/No buttons and calendar files. Includes the AI agents, a 9-step flow diagram showing agent work, an interview email loop diagram, and every page with sidebar, cards, status and agent role.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fafafa;--cd:#fff;--tx:#1c1c1f;--mu:#62626b;--bd:#dedee4;--pu:#5b2fc4;--pl:#ece6fb;--gr:#1f9d3a;--gl:#e3f5e8;--or:#b36200;--ol:#fdf0dc;--rd:#c23b3b;--rl:#fbeaea;--gy:#e8e8ee;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141416;--cd:#1e1e22;--tx:#ececf0;--mu:#a0a0aa;--bd:#33333a;--pu:#a58cf5;--pl:#2a2347;--gr:#4cc46a;--gl:#17301f;--or:#f0b35a;--ol:#3a2a10;--rd:#ef7777;--rl:#3a1f1f;--gy:#2a2a30;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141416;--cd:#1e1e22;--tx:#ececf0;--mu:#a0a0aa;--bd:#33333a;--pu:#a58cf5;--pl:#2a2347;--gr:#4cc46a;--gl:#17301f;--or:#f0b35a;--ol:#3a2a10;--rd:#ef7777;--rl:#3a1f1f;--gy:#2a2a30;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:960px;margin:0 auto;padding:18px 14px 60px}
+h1{font-size:24px;margin:.2em 0}h2{font-size:18px;margin:1.4em 0 .4em;color:var(--pu)}
+.mu{color:var(--mu)}.sc{overflow-x:auto}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px}
+.grid .card{margin:0;font-size:13px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:6px 0;z-index:5}
+.tabs button{padding:6px 12px;border:1px solid var(--bd);background:var(--cd);color:var(--tx);border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+.tabs button.on{background:var(--pu);color:var(--cd);border-color:var(--pu)}
+details{background:var(--cd);border:1px solid var(--bd);border-radius:12px;margin:8px 0}
+summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;gap:8px}
+summary::-webkit-details-marker{display:none}
+summary:before{content:"+";color:var(--pu);font-weight:700}
+details[open] summary:before{content:"−"}
+.num{color:var(--pu)}
+.body{padding:0 14px 10px;border-top:1px solid var(--bd)}
+.row{display:grid;grid-template-columns:80px 1fr;gap:8px;padding:8px 0;border-bottom:1px dashed var(--bd);font-size:14px}
+.row:last-child{border:0}.row>b{color:var(--pu);font-size:12px;text-transform:uppercase}
+.row.a>b{color:var(--gr)}
+.sb{max-width:290px;border:1px solid var(--bd);border-radius:12px;padding:10px;background:var(--bg);margin-top:8px}.sbt{font-weight:700;color:var(--pu)}.sbi{display:flex;gap:6px;align-items:center;padding:6px 8px;border-radius:8px;font-size:13px}.sbi span{flex:1}.sbi em{font-style:normal;font-size:11px;color:var(--mu)}.sbi i{font-style:normal;font-size:11px;background:var(--pu);color:var(--cd);border-radius:99px;padding:0 7px}.sbi.p{background:var(--pu);color:var(--cd);justify-content:center;margin-bottom:6px}.sbs{border-top:1px solid var(--bd);margin:8px 0}
+ul{margin:0;padding-left:18px}li{margin:3px 0}
+.st{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;margin:2px 3px 2px 0;background:var(--pl);color:var(--pu)}
+.st.g{background:var(--gy);color:var(--mu)}.st.o{background:var(--ol);color:var(--or)}.st.ok{background:var(--gl);color:var(--gr)}.st.r{background:var(--rl);color:var(--rd)}
+.fl{display:grid;grid-template-columns:150px 1fr 1.3fr;gap:8px}
+.fl>div{padding:8px 10px;border-radius:10px;font-size:13px}
+.sn{background:var(--pu);color:var(--cd);font-weight:600}.hu{background:var(--pl)}.ag{background:var(--gl);border-left:4px solid var(--gr)}
+.ar{text-align:center;color:var(--mu);line-height:1.1;margin:2px 0}.lp{font-size:12px;color:var(--or);margin:0 0 2px 158px}
+svg{display:block;min-width:900px;width:100%}
+.nd{fill:var(--cd);stroke:var(--bd)}.na{fill:var(--gl);stroke:var(--gr)}.nh{fill:var(--pl);stroke:var(--pu)}.nr{fill:var(--rl);stroke:var(--rd)}
+.tt{fill:var(--tx);font-size:11.5px}.ln{stroke:var(--mu);fill:none;stroke-width:1.5}.mk{fill:var(--mu)}.lb{fill:var(--mu);font-size:11px}
+@media(max-width:620px){.fl{grid-template-columns:1fr}.lp{margin-left:0}.row{grid-template-columns:1fr;gap:2px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Doxa: What Is Inside Every Page</h1>
+<p class="mu">Final version. <b>Candidates have no account</b>: every contact is an email with one-click buttons and a calendar file. The platform is <b>intelligent</b>: agents work behind every step, and every change they make waits for a human confirmation.</p>
+<div class="card"><b>Status colours</b><br><span class="st g">Grey: draft / not started</span><span class="st">Purple: in progress</span><span class="st o">Orange: waiting / needs action</span><span class="st ok">Green: approved / done</span><span class="st r">Red: rejected / conflict / error</span></div>
+
+<h2>1. The agents</h2>
+<div class="grid" id="ag"></div>
+
+<h2>2. Flow of the 9 steps with agent work</h2>
+<div id="flow"></div>
+
+<h2>3. Interview email loop (no account)</h2>
+<p class="mu">One-click Yes / No in the email, like a meeting invitation. After a “No” the system proposes <b>one</b> alternative only. A second “No” or silence becomes a task for the recruiter.</p>
+<div class="card sc"><svg id="dia" viewBox="0 0 1010 400" role="img" aria-label="Interview email loop"></svg></div>
+
+<h2>4. Every page</h2>
+<div class="tabs" id="tabs"></div>
+<div id="out"></div>
+</main>
+<script>
+var AG=[["Orchestrator","Chat assistant. Understands a request, picks the other agents, runs the steps, asks confirmation before any change."],
+["Request Coach","Helps the manager: flags vague words, splits must-have / learnable, reality check from past hires, proposes rubric criteria."],
+["Profile Writer","Drafts the job posting from the approved request, suggests channels from past results, explains version changes."],
+["Screening Agent","Reads resumes (RAG), builds the evidence ladder (mentioned, trained, used on a project, led), ranks with quoted passages."],
+["Scheduler Agent","Finds qualified assessors and common slots, re-plans with the fewest changes, writes the agendas."],
+["Mail Agent","Writes and sends every email, attaches the calendar file, reads Yes / No clicks, reminds, escalates."],
+["Evaluation Coach","Suggests interview questions, writes the candidate prep pack, drafts the rubric from the assessor’s notes."],
+["Decision Analyst","Normalises assessor notes, compares candidates, diagnoses disagreements, lists points to verify."],
+["Guardian","Checks permissions, expires access, logs everything, builds the decision dossier in one click."]];
+document.getElementById("ag").innerHTML=AG.map(function(a){return '<div class="card"><b style="color:var(--gr)">'+a[0]+'</b><br>'+a[1]+'</div>'}).join("");
+var F=[["1 Identify need","Manager fills the request","Request Coach flags vague wording, splits must-have / learnable, reality check from past hires"],
+["2 Review and launch","HR approves, asks info or denies","Request Coach summarises and shows similar past requests. Guardian logs the decision","↩ Ask info: back to step 1 (NEEDS_INFO, not a rejection)"],
+["3 Define profile","Recruiter edits, HR approves","Profile Writer drafts the posting. Version is locked once approved"],
+["4 Search strategy","Recruiter proposes, HR approves","Profile Writer suggests channels from past results"],
+["5 Receive applications","Recruiter files resumes by job","Screening Agent indexes resumes and builds the evidence ladder"],
+["6 Pre-screening","Recruiter confirms the shortlist and writes reasons","Screening Agent ranks with quoted evidence, never rejects alone. Mail Agent sends status emails after the recruiter confirms"],
+["7 Evaluation","Internal evaluator approves the plan, assessors interview, candidate answers by email","Scheduler Agent plans. Mail Agent invites (Yes / No + calendar file). Evaluation Coach gives questions. Dropout: Scheduler re-plans, Mail Agent re-invites"],
+["8 Summary","Recruiter compiles and sends to HR","Decision Analyst normalises notes and builds the comparison"],
+["9 Final decision","HR and manager both approve, HR records","Decision Analyst diagnoses disagreements. Guardian builds the dossier. Mail Agent sends outcome emails","↩ Extra evaluation: back to step 7"]];
+document.getElementById("flow").innerHTML='<div class="fl mu" style="font-size:12px"><div>STEP</div><div>HUMAN</div><div>AGENTS WORKING</div></div>'+F.map(function(f,i){return '<div class="fl"><div class="sn">'+f[0]+'</div><div class="hu">'+f[1]+'</div><div class="ag">'+f[2]+'</div></div>'+(f[3]?'<div class="lp">'+f[3]+'</div>':'')+(i<8?'<div class="ar">▼</div>':'')}).join("");
+(function(){
+var N=[[10,20,170,56,"nh","Trigger|Interview to plan,|or assessor drops out"],[210,20,170,56,"na","Scheduler Agent|slot + agendas check"],[410,20,170,56,"na","Mail Agent|invitation, Yes / No,|calendar file"],[820,20,170,56,"na","CONFIRMED|added to agendas"],[820,120,170,56,"na","Reminder 24 h before|+ prep pack"],[410,130,170,56,"nd","No reply|24 h reminder, then|48 h recruiter task"],[615,130,170,56,"na","Scheduler Agent|ONE alternative slot|fewest changes"],[615,230,170,56,"na","Mail Agent|alternative + Yes / No"],[210,230,170,56,"na","CONFIRMED|same as above"],[415,330,170,56,"nr","Recruiter task|call or write (human)"]];
+var A=[[180,48,210,48],[380,48,410,48],[580,48,610,48],[790,48,820,48,"Yes",796,40],[905,76,905,120],[700,86,700,130,"No",706,112],[700,186,700,230],[615,258,590,258],[410,258,380,258,"Yes",384,250],[500,296,500,330,"No",506,318],[495,76,495,130,"no reply",500,106]];
+var s='<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker></defs>';
+function tx(x,y,w,h,l,c){var a=l.split("|");return a.map(function(t,i){return '<text class="tt" x="'+(x+w/2)+'" y="'+(y+h/2+(i-(a.length-1)/2)*14+4)+'" text-anchor="middle"'+(i==0&&c?' font-weight="600"':'')+'>'+t+'</text>'}).join("")}
+N.forEach(function(n){s+='<rect class="'+n[4]+'" x="'+n[0]+'" y="'+n[1]+'" width="'+n[2]+'" height="'+n[3]+'" rx="10"/>'+tx(n[0],n[1],n[2],n[3],n[5],1)});
+s+='<polygon class="nh" points="610,48 700,10 790,48 700,86"/>'+tx(610,10,180,76,"Candidate|clicks",0)+'<polygon class="nh" points="410,258 500,220 590,258 500,296"/>'+tx(410,220,180,76,"Candidate|clicks",0);
+A.forEach(function(a){s+='<line class="ln" x1="'+a[0]+'" y1="'+a[1]+'" x2="'+a[2]+'" y2="'+a[3]+'" marker-end="url(#ah)"/>'+(a[4]?'<text class="lb" x="'+a[5]+'" y="'+a[6]+'">'+a[4]+'</text>':"")});
+document.getElementById("dia").innerHTML=s})();
+var S={"Shared":"Login: no sidebar. Assistant and Notifications: drawers over the page. Error pages keep the role’s sidebar.",
+"Manager":"Dashboard · New request · My requests (badge: need details) · Shortlists to review (badge) · Evaluation rubrics · Final decisions (badge). Bottom: Assistant, Notifications, Profile, Log out.",
+"HR":"Inbox (badge) · Request review (badge) · Profiles and strategies (badge) · Candidate comparison (badge) · Final decisions (badge) · History. Bottom: Assistant, Notifications, Profile, Log out.",
+"Recruiter":"Pipeline (badge: overdue) · Job profiles (badge) · Search strategies (badge) · Applications (badge: new) · Evaluation summaries (badge) · Agents and mail settings. Bottom: Assistant, Notifications, Profile, Log out.",
+"Internal evaluator":"Planner (badge: unscheduled) · Assign assessors (badge) · Reschedule (badge: conflicts) · Replies tracker (badge: no reply). Bottom: Assistant, Notifications, Profile, Log out.",
+"Assessor":"My interviews (badge: today) · Evaluations to submit (badge) · Availability. Bottom: Assistant, Notifications, Profile, Log out.",
+"Candidate (email only)":"No sidebar and no login. Every contact is an email with one-click buttons. The only web page is the tiny response page opened by a one-time link."};
+// page = [name, sidebar, cards (;), status (;), agent]
+var D={
+"Shared":[
+["Login","None.","Login: email, password with show/hide, Sign in; Hint: “Staff only. Candidates have no account, they receive emails.”","r:Wrong credentials; r:Account locked; o:Session expired","Guardian: locks after repeated failures and alerts HR."],
+["Assistant panel","Drawer on the right, opened from any staff page.","Conversation: chat with the assistant; Suggestions: chips by role (“Reschedule affected interviews”); Confirmation: summary of the change with Confirm / Cancel; Sources: documents and rules used","o:Waiting for confirmation; ok:Done; r:Not allowed for your role","Orchestrator: picks the agents, runs the steps, asks confirmation before any write."],
+["Notifications","Drawer from the bell, unread count.","Filters: All / Unread; Today: items with icon, text, time; Earlier: same; Digest: one-line summary","o:Unread; g:Read","Orchestrator: groups and ranks (“3 things need you today”)."],
+["Error pages","Normal sidebar of the role.","Message: icon, title, reason; Action: back to dashboard","r:403; r:404","Guardian: explains who can grant access."]],
+"Manager":[
+["M1 Dashboard","Active: Dashboard. Badges on My requests and Final decisions.","KPIs: Requests, Waiting for HR, Need details (orange), Approved; My requests: table (ID, position, seats, status, days waiting, Open) and New request button; Needs my action: tasks","g:DRAFT; :SUBMITTED; o:NEEDS_INFO; ok:APPROVED; r:DENIED; :OPEN; ok:DECIDED","Orchestrator: plain-language nudges (“R-21 waits for your answer since 4 days”)."],
+["M2 New request","Active: New request.","Need: title, reason, seats, locations; Responsibilities: text with counter (100 min); Skills board: Must have / Can learn, with estimated learning time; Reality check: “Your last 4 hires had 1 to 2 years, you ask 3” with Apply / Ignore; Review: summary before sending","g:DRAFT (autosaved); r:Field errors; :SUBMITTED","Request Coach: flags vague wording, proposes the must / learnable split, runs the reality check."],
+["M3 Request detail","Active: My requests.","Header: ID, title, status, 9-step stepper; Overview: read-only fields; Profile: version and lock; Applications: counts; Timeline: who, when, why; Next step: owner, days waiting; Comments","o:NEEDS_INFO; :SUBMITTED; ok:APPROVED; r:DENIED; g:CANCELLED; ok:Step done; :Step current","Orchestrator: explains status in plain words (“HR is reviewing, usual time 1 day”)."],
+["M4 Shortlist review","Active: Shortlists to review.","Candidates: list with match % and my opinion; Resume: viewer; Skills match: bar per must-have with highlighted evidence; Recruiter notes; My opinion: 3 options and comment","g:Opinion pending; ok:Favourable; o:Reserve; r:Unfavourable; :SHORTLISTED","Screening Agent: evidence per skill and suggested questions."],
+["M5 Rubric builder","Active: Evaluation rubrics.","Criteria: name, linked skill, weight; Weight total: 100% green or red error; Preview: form assessors will see; Version: number and lock","g:DRAFT; ok:LOCKED v1; r:Total ≠ 100%; o:Outdated (profile changed)","Request Coach: proposes criteria from profile skills, warns about skills without a criterion."],
+["M6 Final approval","Active: Final decisions.","Summary: request, profile version; Comparison: candidates, scores, opinions; Approvals: HR and Manager checkmarks; Justification; Actions: Approve, Disagree","o:DECISION_PENDING; o:HR waiting; ok:Approved; r:Disagreement; ok:DECIDED","Decision Analyst: plain-text summary of where opinions differ."]],
+"HR":[
+["H1 Inbox","Active: Inbox. Badges on items with work.","Counters: To review, Waiting manager, To approve, Closed; Table: ID, manager, step, status, age; Overdue: items over 3 days",":SUBMITTED; o:NEEDS_INFO; o:PROFILE_PENDING; o:STRATEGY_PENDING; o:DECISION_PENDING; r:Overdue","Orchestrator: ranks items by urgency."],
+["H2 Request review","Active: Request review.","Request: fields read-only; Manager history; Similar requests; Reality check: past hires vs asked profile; Decision: Approve / Ask clarification / Deny with comment",":SUBMITTED; ok:APPROVED; o:NEEDS_INFO; r:DENIED","Request Coach: summary, vague parts, similar past requests."],
+["H3 Profile and strategy","Active: Profiles and strategies.","Profile: version and diff toggle; Skills split: must-have vs learnable; Strategy: channels and justification; Decision: Approve or Return","o:PROFILE_PENDING; o:STRATEGY_PENDING; ok:LOCKED; :New version; ok:OPEN","Profile Writer: summarises what changed between versions and why."],
+["H4 Candidate comparison","Active: Candidate comparison.","Candidates: one column each; Criteria table: scores coloured; Opinions: manager and assessors; Points to verify: AI list","g:Pending; ok:Submitted; r:Gap ≥ 2; r:Rubric version mismatch","Decision Analyst: diagnoses each disagreement (different criteria, different weighting, missing evidence, real disagreement)."],
+["H5 Final decision","Active: Final decisions.","Summary; Approval tracker: HR and Manager; Decision form: candidate or nobody, justification; Outcome emails: preview (selected / not retained); Confirm: modal","o:DECISION_PENDING; o:Waiting for manager; ok:DECIDED; :Reopened","Guardian: checks both approvals match. Mail Agent: sends outcome emails after recording."],
+["H6 History","Active: History.","Search: natural language or ID; Timeline: author, date, reason; Changes: before / after; Dossier: export PDF","ok:Approved; o:Returned; r:Rejected; :Edited; ok:Decided","Guardian: builds the full dossier in one click (“show everything about R-17”)."]],
+"Recruiter":[
+["R1 Pipeline","Active: Pipeline.","Columns: steps 3 to 9 with counts; Job card: title, manager, counters, days in step, next action; Filters; View toggle: Board / Table",":PROFILE_DRAFT; :SCREENING; :EVALUATION; :SUMMARY; r:Overdue","Orchestrator: highlights jobs at risk."],
+["R2 Profile editor","Active: Job profiles.","Request: approved summary; Editor: title, responsibilities, qualifications, location, terms; Skills: must-have and learnable; Preview: posting; Version: number, autosave","g:PROFILE_DRAFT; o:PROFILE_PENDING; ok:PROFILE_APPROVED (locked); :v2","Profile Writer: drafts the posting, flags unclear sections."],
+["R3 Search strategy","Active: Search strategies.","Profile recap; Channels: internal, boards, networks, agency; Justification: mandatory for agency; Past channels: what worked","g:Draft; o:STRATEGY_PENDING; ok:OPEN; o:Returned","Profile Writer: suggests channels from past results."],
+["R4 Applications","Active: Applications. Badge: new to screen.","Tabs: Recommended, To review, Not recommended; AI search: natural language; Filters: status, skills, years, sector; Table: name, match %, evidence snippet, AI chip, status; Bulk bar: Confirm shortlist or Reject with reason",":RECEIVED; ok:Recommended; o:To review; g:Not recommended; :SHORTLISTED; r:REJECTED","Screening Agent: ranks with quoted evidence, never rejects alone. Mail Agent: sends status email after the recruiter confirms."],
+["R5 Application detail","Active: Applications.","Resume: viewer with highlights; Evidence ladder: per skill (mentioned, trained, used, led); Documents: checklist; AI reasoning: score and why; Notes: recruiter and manager; History","ok:Documents complete; o:Documents missing; ok:SHORTLISTED; r:REJECTED","Screening Agent: separates a 2-day course from real project use."],
+["R6 Evaluation summary","Active: Evaluation summaries.","Completeness: submitted / planned; Comparison: candidates × criteria; Summary comment; Send to HR: disabled until complete","o:Evaluation pending; ok:Submitted; r:Rubric mismatch; ok:Sent to HR","Decision Analyst: puts every assessor’s notes in the same format."],
+["R7 Agents and mail settings","Active: Agents and mail settings.","Screening rules: knockout criteria, skill weights; Thresholds: recommended / review; Mail templates: invitation, alternative, status mails; Timing: reminder 24 h, recruiter task 48 h, sending hours; Test: sample mails; Log","ok:ON; o:PAUSED; ok:Test passed; r:Thresholds overlap","Mail Agent: previews sample emails with real data."]],
+"Internal evaluator":[
+["E1 Planner","Active: Planner.","Calendar: week view with interview blocks; Unscheduled: candidates without a slot; Conflicts: overlaps with reason; Mail status: chip on each block",":PROPOSED (mail sent); ok:CONFIRMED (agendas updated); r:DECLINED; o:ALT_SENT; o:NO_REPLY; ok:DONE; g:CANCELLED","Scheduler Agent: proposes slots after checking all agendas."],
+["E2 Assign assessors","Active: Assign assessors.","Skills: to assess; Assessors: cards with skills and free slots; Slots: proposed times; Review: plan and invitation preview, Approve and send","o:Needs assessor; ok:Assigned; r:Double booking; :PROPOSED","Scheduler Agent: finds qualified assessors and common slots. Mail Agent: sends invitations after approval."],
+["E3 Reschedule centre","Active: Reschedule.","Affected: interviews hit by a change; Ripple map: who moves and who is already on the way; Plan: fewest candidates moved; Mail preview: new invitations; Confirm","r:Affected; o:Plan ready; ok:Applied; r:No common slot","Scheduler Agent: re-plans after a dropout. Mail Agent: sends new Yes / No invitations."],
+["E4 Replies tracker","Active: Replies tracker. Badge: no reply.","Table: candidate, mail type, sent at, reply; Escalations: recruiter tasks; Actions: Resend or Call","ok:Yes; r:No; o:No reply; r:Escalated","Mail Agent: reads clicks, sends reminders, escalates after 48 h."]],
+"Assessor":[
+["A1 My interviews","Active: My interviews. Badge: today.","Today: next interviews; Upcoming: by day; Pending evaluations; Agenda: synced calendar file","ok:CONFIRMED; ok:DONE; g:CANCELLED; o:Evaluation to do; r:Overdue; ok:Submitted","Scheduler Agent: adds each confirmed interview to the agenda automatically."],
+["A2 Interview sheet","Active: Evaluations to submit.","Candidate: name, job, type, time; Requirements: skills to assess; Resume: viewer; Rubric: criterion, score 1–5, notes; Suggested questions; Overall assessment","o:Draft saved; ok:Submitted (locked); r:Missing score","Evaluation Coach: questions from the rubric, drafts the rubric from your notes for you to confirm."],
+["A3 Availability","Active: Availability.","Week grid: free / booked / blocked; Booked: list; Exceptions: absences; Withdraw: with reason","ok:Free; :Booked (locked); g:Blocked","Scheduler Agent: suggests blocks from your calendar."]],
+"Candidate (email only)":[
+["C1 Interview invitation email","No sidebar. Email.","Header: logo, name; Facts: type (HR / test / manager), with whom, duration, place, what to bring; Slot: date and time; Buttons: Yes (I’ll be there) and No (I can’t); Attachment: calendar file",":PROPOSED; ok:Yes clicked; r:No clicked; o:No reply","Mail Agent: writes the email, attaches the calendar file, tracks the click."],
+["C2 Alternative slot email","No sidebar. Email.","Message: “No problem, here is another time”; New slot: one proposal; Buttons: Yes / No; Note: if it does not suit, the recruiter will contact you","o:ALT_SENT; ok:Yes clicked; r:No → recruiter task","Scheduler Agent: picks the best alternative (fewest changes, close to the candidate’s preference). Only one automatic alternative."],
+["C3 Confirmation email","No sidebar. Email.","Confirmation: date, time, place; Calendar: file with location and reminder; Prep pack: what to prepare for this interview type; Contact: recruiter","ok:CONFIRMED","Evaluation Coach: writes the prep pack by interview type."],
+["C4 Reminder email","No sidebar. Email.","Reminder: 24 h before the interview; Nudge: if no reply after 24 h; Buttons: Yes / No again","o:Reminder sent; o:Nudge sent","Mail Agent: schedules and sends the reminders."],
+["C5 Status update emails","No sidebar. Email.","Message: received, under review, shortlisted, not retained, process closed; Next step: what happens and when",":Received; :Under review; ok:Shortlisted; g:Not retained; g:Closed","Mail Agent: sends only after the human decision. No application stays unanswered."],
+["C6 Reschedule by Doxa email","No sidebar. Email.","Apology: short reason; New slot: proposal; Buttons: Yes / No; Calendar: updated file replaces the old one","o:Reschedule proposed; ok:Yes clicked; r:No → alternative","Scheduler Agent: ripple plan. Mail Agent: sends it before anyone travels."],
+["C7 One-click response page","Opened from an email button. No login, one-time secure link.","Result: “Confirmed” or “Thanks, we will send another time”; Recap: interview details; Calendar: add link","ok:Confirmed; o:Alternative coming; r:Link expired","Mail Agent: records the reply and triggers the next step."]]};
+var BT=[["💬","Assistant"],["🔔","Notifications"],["👤","Profile"],["⎋","Log out"]];
+var SB={"Manager":{t:"Doxa · Manager",u:"Nassim · Sales manager",p:"+ New request",i:[["🏠","Dashboard","M1",""],["📝","New request","M2",""],["📂","My requests","M3","needs details"],["👥","Shortlists to review","M4","opinions waiting"],["📋","Evaluation rubrics","M5",""],["✅","Final decisions","M6","to approve"]]},
+"HR":{t:"Doxa · HR",u:"Samira · HR Director",i:[["📥","Inbox","H1","waiting"],["🔎","Request review","H2","new"],["🧾","Profiles and strategies","H3","pending"],["⚖️","Candidate comparison","H4","ready"],["✅","Final decisions","H5","to record"],["🕘","History","H6",""]]},
+"Recruiter":{t:"Doxa · Recruiter",u:"Inès · Internal recruiter",i:[["📊","Pipeline","R1","overdue"],["✏️","Job profiles","R2","to write"],["📣","Search strategies","R3",""],["📄","Applications","R4","new"],["🧮","Evaluation summaries","R6","ready"],["⚙️","Agents and mail settings","R7",""]]},
+"Internal evaluator":{t:"Doxa · Evaluation",u:"Evaluation coordinator",i:[["📅","Planner","E1","unscheduled"],["🧑‍🏫","Assign assessors","E2",""],["🔁","Reschedule","E3","conflicts"],["✉️","Replies tracker","E4","no reply"]]},
+"Assessor":{t:"Doxa · Assessor",u:"Mehdi · Operational assessor",i:[["🗓️","My interviews","A1","today"],["📝","Evaluations to submit","A2","missing"],["⏰","Availability","A3",""]]}};
+function sbox(r){var b=SB[r];if(!b)return '<div class="card"><b>Sidebar of this space</b><br>'+S[r]+'</div>';return '<div class="card"><b>Sidebar of this space: title, buttons and elements</b><div class="sb"><div class="sbt">'+b.t+'</div><div class="mu" style="font-size:12px;margin-bottom:8px">'+b.u+'</div>'+(b.p?'<div class="sbi p">'+b.p+'</div>':'')+b.i.map(function(x){return '<div class="sbi">'+x[0]+' <span>'+x[1]+'</span> <em>'+x[2]+'</em>'+(x[3]?'<i>'+x[3]+'</i>':'')+'</div>'}).join("")+'<div class="sbs"></div>'+BT.map(function(x){return '<div class="sbi">'+x[0]+' <span>'+x[1]+'</span></div>'}).join("")+'</div><p class="mu" style="font-size:12px;margin:6px 0 0">Each item opens the page ID shown. The coloured tag is the badge counter. The item of the open page is highlighted.</p></div>'}
+function lines(s){return "<ul>"+s.split("|").map(function(x){var i=x.indexOf(":");return i>0&&i<22?"<li><b>"+x.slice(0,i)+":</b>"+x.slice(i+1)+"</li>":"<li>"+x+"</li>"}).join("")+"</ul>"}
+var CT={
+"Login":"Title: Sign in to Doxa Recruitment|Fields: Email, Password|Button: Sign in|Link: Forgot password?|Note: “Staff only. Candidates are contacted by email.”",
+"Assistant panel":"Title: Doxa Assistant|Greeting: “Hi Samira, how can I help?”|Chips: “What needs my approval?”, “Compare candidates for R-19”|Confirm card: “I will move 2 interviews and email 2 candidates. Confirm?”|Buttons: Confirm, Cancel|Sources: R-19 profile v3, rubric v2",
+"Notifications":"Title: Notifications|Item: “R-21: HR asked for details”, 2 h ago|Item: “3 evaluations submitted for R-19”|Item: “Mehdi withdrew, 2 interviews affected”|Buttons: Mark all read, Unread only",
+"Error pages":"403 text: “You don’t have access to this candidate. Access is given only to assigned assessors.”|Button: Back to dashboard|404 text: “This page doesn’t exist.”",
+"M1 Dashboard":"Title: Dashboard, “Hello Nassim”|KPIs: 3 requests, 1 waiting for HR, 1 needs details, 1 approved|Row: R-21 Account Manager ×3, NEEDS_INFO, 4 d|Row: R-19 Data Analyst ×1, APPROVED, 9 d|Task: “Add seniority level to R-21”|Buttons: + New request, Open",
+"M2 New request":"Title: New request|Labels: Position title, Reason, Number of positions, Locations, Responsibilities, Must have on day 1, Can learn after hiring|Example: Account Manager ×3 (Oran 2, Tlemcen 1), must: French and English, learnable: CRM (about 3 weeks)|Reality check: “Your last 4 account managers had 1 to 2 years. You ask for 3. Relax to 1–2?”|Buttons: Apply, Keep 3, Save draft, Submit to HR|Error: “Describe the responsibilities in at least 100 characters.”",
+"M3 Request detail":"Title: R-21 · Account Manager|Banner: “HR needs details. Your request is not rejected: please specify the seniority level.”|Timeline: Created 12 Dec, Submitted, HR asked for details|Next step: Manager, 4 days|Button: Edit and resubmit",
+"M4 Shortlist review":"Title: Shortlist · Data Analyst|Candidate: Y. Amrani, 92%|Evidence: “Built Power BI dashboards for a bank risk team, 2 years”|Opinion buttons: Favourable, Reserve, Unfavourable|Placeholder: “Why? (required if unfavourable)”",
+"M5 Rubric builder":"Title: Evaluation rubric · v1|Criteria: Software architecture 40%, Reasoning 40%, Communication 20%|Total: 100% ✔|Buttons: Add criterion, Save, Lock rubric|Warning: “Weights must total 100%.”",
+"M6 Final approval":"Title: Final decision · R-19|Candidates: A. Benali 4.2/5, B. Haddad 3.1/5|Approvals: HR approved A, Manager waiting|Buttons: Approve, Disagree|Message: “Waiting for HR to record the decision.”",
+"H1 Inbox":"Title: Inbox|Tabs: To review (4), Waiting manager (1), To approve (2), Closed|Row: R-17 UX Designer, SUBMITTED, 2 d|Tag: “Overdue 3 d”",
+"H2 Request review":"Title: Review R-17 · UX Designer|Radios: Approve, Ask clarification, Deny|Placeholder: “Which details are missing?”|Button: Send decision|Info: “Asking for clarification is not a rejection. The manager is told so.”",
+"H3 Profile and strategy":"Title: Profile v2 · Account Manager|Diff: “+ CRM moved to can learn”|Strategy: Job boards, Internal posting|Buttons: Approve, Return to recruiter",
+"H4 Candidate comparison":"Title: Compare candidates · R-19|Row: Architecture, Manager 2, Assessor 5|Point to verify: “They scored different criteria: the manager judged team fit, the assessor judged reasoning.”|Suggested question: “How would you split this system?”|Buttons: Request extra interview, Export",
+"H5 Final decision":"Title: Record decision · R-19|Form: Selected candidate (A. Benali) or No one, Justification|Mail preview: “We are pleased to inform you that you are selected.”|Message: “Both approvals are needed.”|Button: Record decision",
+"H6 History":"Title: History|Search: “Show everything about R-17”|Events: 12 Dec Nassim submitted, 13 Dec Samira asked for details, 14 Dec Nassim resubmitted|Button: Export dossier (PDF)",
+"R1 Pipeline":"Title: Pipeline · 8 jobs|Columns: Profile (2), Strategy (1), Screening (3), Evaluation (1), Summary (1)|Card: Data Analyst, 38 applications, 5 d in step",
+"R2 Profile editor":"Title: Profile · Data Analyst v1|Fields: Job title, Responsibilities, Qualifications, Location, Terms|Skills: must Power BI and banking projects, learn SQL tuning|Banner: “Saved 2 min ago”|Buttons: Save draft, Submit to HR",
+"R3 Search strategy":"Title: Search strategy|Checkboxes: Internal posting, Job boards, Professional networks, Recruitment firm|Placeholder: “Why this channel?”|Button: Submit to HR",
+"R4 Applications":"Title: Applications · Data Analyst · 38|Search: “banking projects and Power BI”|Row: Y. Amrani 92%, “Dashboards for a bank risk team (Power BI)”, Recommended|Row: K. Haddad 41%, “Power BI certificate (2-day course)”, Not recommended|Buttons: Confirm shortlist, Reject|Modal: “Reason for rejection (required)”",
+"R5 Application detail":"Title: Y. Amrani · Data Analyst|Evidence ladder: Power BI used on a project ✔, Banking used on a project ✔, SQL mentioned|Documents: CV ✔, Cover letter ✔, Diploma missing|AI: “Recommended 92%: 2 years of Power BI dashboards for a bank.”|Buttons: Shortlist, Reject",
+"R6 Evaluation summary":"Title: Evaluation summary · R-19|Progress: 4 of 4 evaluations submitted|Table: candidates × criteria|Placeholder: “Summary comment”|Button: Send to HR",
+"R7 Agents and mail settings":"Title: Agents and mail settings|Toggle: AI screening ON|Sliders: Recommend from 80, Review 50 to 79|Timing: Reminder 24 h, Recruiter task 48 h, Send 8:00 to 18:00|Templates: Invitation, Alternative, Status|Button: Send test mail",
+"E1 Planner":"Title: Planner · week 51|Block: Thu 10:00, Y. Amrani, Mehdi, architecture, Confirmed|Block: Thu 11:00, K. Said, Invite sent|List: 3 unscheduled|Conflict: “Mehdi already booked Thu 14:00”",
+"E2 Assign assessors":"Title: Assign assessors|Skills: Software architecture, Databases|Suggestion: Mehdi (architecture, free Thu and Fri), Lina (databases, free Thu 10:00)|Preview: “3 invitations will be sent”|Buttons: Approve and send, Edit",
+"E3 Reschedule centre":"Title: Reschedule · Mehdi withdrew|Affected: 2 interviews|Plan: Lina takes both, 0 candidates moved|Mail preview: “We’re sorry, we need to move your interview.”|Buttons: Apply and notify, Pick manually",
+"E4 Replies tracker":"Title: Replies tracker|Row: K. Said, Invitation, sent 2 h ago, No reply|Row: L. Mansour, Invitation, Yes|Row: N. Ouali, Invitation, No, alternative sent|Buttons: Resend, Call",
+"A1 My interviews":"Title: My interviews|Today: 10:00 Y. Amrani, technical, Room 2|Upcoming: Fri 9:00 K. Said|Pending: 1 evaluation to submit|Button: Withdraw",
+"A2 Interview sheet":"Title: Interview · Y. Amrani|Tabs: Resume, Requirements, Skills to assess|Rubric: Software architecture 1–5, Reasoning 1–5|Question: “How would you split this monolith?”|Buttons: Save draft, Submit evaluation|Note: “Other assessors’ scores appear after you submit.”",
+"A3 Availability":"Title: Availability|Grid: Monday to Friday, 9:00 to 17:00|Legend: Free, Booked, Blocked|Buttons: Save availability, Withdraw from job",
+"C1 Interview invitation email":"Subject: Interview invitation · Digital Marketing at Doxa|Body: “Hello Sarah, thank you for applying. We would like to meet you.”|Details: HR interview, 45 min, with Samira, Thursday 10:00, Doxa HQ, bring your ID|Buttons: ✔ Yes, I’ll be there / ✖ No, I can’t|Footer: “Your answer is recorded automatically. A calendar file is attached.”",
+"C2 Alternative slot email":"Subject: Another time for your interview|Body: “No problem. Could this time work instead?”|Slot: Friday 9:30|Buttons: Yes / No|Note: “If this doesn’t suit you, reply to this email and the recruiter will contact you.”",
+"C3 Confirmation email":"Subject: Confirmed · Thursday 10:00|Body: “See you on Thursday.”|Details: date, time, place|Attachment: calendar file with reminder|Prep pack: “This is an HR interview. Expect questions about your motivation and experience.”|Contact: recruiter email",
+"C4 Reminder email":"Subject: Reminder: your interview tomorrow at 10:00|Body: “Just a reminder about tomorrow.”|Buttons: Yes, still coming / No, I need to cancel|Nudge variant: “We haven’t heard from you yet. Can you confirm?”",
+"C5 Status update emails":"Received: “We received your application for Digital Marketing.”|Under review: “Your application is being reviewed.”|Shortlisted: “Good news, you are shortlisted. An interview invitation will follow.”|Not retained: “Thank you for your interest. We did not retain your application this time.”|Closed: “This position has been filled.”|Rule: every mail names the job",
+"C6 Reschedule by Doxa email":"Subject: We need to move your interview|Body: “We’re sorry, the interviewer is no longer available. Could this time work instead?”|Slot: Friday 9:00|Buttons: Yes / No|Note: the calendar file is updated",
+"C7 One-click response page":"Title: “You’re confirmed ✔”|Text: Thursday 10:00, HR interview, Doxa HQ|Link: Add to calendar|Declined variant: “Thanks for letting us know. We will send you another time by email.”|Expired variant: “This link has expired. Please reply to the email.”"};
+var tabs=document.getElementById("tabs"),out=document.getElementById("out");
+function cards(s){return "<ul>"+s.split(";").map(function(x){var i=x.indexOf(":");return "<li><b>"+x.slice(0,i).trim()+":</b>"+x.slice(i+1)+"</li>"}).join("")+"</ul>"}
+function stat(s){return s.split(";").map(function(x){x=x.trim();var i=x.indexOf(":");return '<span class="st '+x.slice(0,i)+'">'+x.slice(i+1)+'</span>'}).join("")}
+function render(r){
+ out.innerHTML=sbox(r)+'<p class="mu">'+D[r].length+' pages</p>'+D[r].map(function(p,i){
+  var t=/^[A-Z]\d\s/.test(p[0])?'<span class="num">'+p[0].slice(0,2)+'</span>'+p[0].slice(3):p[0];
+  return '<details'+(i==0?' open':'')+'><summary>'+t+'</summary><div class="body"><div class="row"><b>Sidebar</b><div>'+p[1]+'</div></div><div class="row"><b>Cards</b><div>'+cards(p[2])+'</div></div><div class="row"><b>Content</b><div>'+lines(CT[p[0]]||"")+'</div></div><div class="row"><b>Status</b><div>'+stat(p[3])+'</div></div><div class="row a"><b>Agent</b><div>'+p[4]+'</div></div></div></details>'}).join("");
+ [].forEach.call(tabs.children,function(b){b.classList.toggle("on",b.textContent==r)})}
+Object.keys(D).forEach(function(r){var b=document.createElement("button");b.textContent=r;b.onclick=function(){render(r)};tabs.appendChild(b)});
+render("Manager");
+</script>
+</body>
+</html>

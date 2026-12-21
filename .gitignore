@@ -1,4 +1,4 @@
-﻿# Python-generated files
+# Python-generated files
 __pycache__/
 *.py[oc]
 build/
@@ -7,7 +7,15 @@ wheels/
 *.egg-info
 
 # Virtual environments
-.venv
+.venv/
 .env
+
+# Local vector index folders
 qdrant_storage/
 qdrant_test/
+
+# Assistant data / archives
+*.pdf
+*.zip
+*.jsonl
+!**/cases.jsonl

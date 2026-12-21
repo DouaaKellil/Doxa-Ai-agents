@@ -1,0 +1,450 @@
+"""The runner. Read this file after policy.py and registry.py."""
+import json
+import math
+import time
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from . import policy
+from .audit import AuditLog
+from .mock_backend import BackendError, MockBackend
+from .pending import PendingStore
+from .prompts import active_version, system_prompt
+from .registry import REGISTRY, tools_for
+
+ERRORS = {
+    "not_found": "That action was not found.",
+    "already_used": "That action was already confirmed.",
+    "expired": "That action expired. Please ask again.",
+    "cancelled": "That action was cancelled.",
+}
+
+OUT_OF_SCOPE_REPLY = "I can only help with recruitment tasks. Please use the normal screens for anything else."
+GREETING_REPLY = "Hello! How can I help with recruitment?"
+THANKS_REPLY = "you are welcome"
+GREETINGS = {"hi", "hello", "hey", "good morning", "good afternoon", "good evening", "bonjour", "salut"}
+THANKS = {"thanks", "thank you", "merci", "merci beaucoup"}
+DEFAULT_USAGE_PATH = Path(__file__).resolve().parent.parent / "usage.jsonl"
+
+
+class AssistantService:
+    def __init__(self, llm, backend=None, ttl=600, max_steps=6, clock=time.time,
+                 today=None, max_history=40,
+                 daily_token_budget=150_000, warn_ratio=0.8,
+                 off_topic_limit=3, pause_seconds=600,
+                 max_message_chars=1000, max_answer_tokens=800,
+                 followup_turns=3, budget_reserve_ratio=0.10,
+                 max_requests_per_minute=10, rate_window_seconds=60,
+                 global_daily_token_limit=1_000_000,
+                 usage_path=DEFAULT_USAGE_PATH):
+        self.llm = llm
+        self.backend = backend or MockBackend()
+        self.clock = clock
+        self.pending = PendingStore(ttl, clock)
+        self.audit = AuditLog(clock=clock)
+        self.max_steps = max_steps               # L-17: cap per turn
+        self.max_history = max_history           # keep recent chat messages only
+        self._today = today
+        self.history = {}                        # user id -> messages
+        self.daily_token_budget = daily_token_budget
+        self.warn_ratio = warn_ratio
+        self.off_topic_limit = off_topic_limit
+        self.pause_seconds = pause_seconds
+        self.max_message_chars = max_message_chars
+        self.max_answer_tokens = max_answer_tokens
+        self.followup_turns = followup_turns
+        self.budget_reserve_ratio = budget_reserve_ratio
+        self.max_requests_per_minute = max_requests_per_minute
+        self.rate_window_seconds = rate_window_seconds
+        self.global_daily_token_limit = global_daily_token_limit
+        self.usage_path = Path(usage_path) if usage_path else None
+        self.token_usage = {}                    # user id -> daily usage record
+        self.usage_records = {}                  # (user id, date) -> tokens
+        self.request_times = {}                  # user id -> recent request timestamps
+        self.off_topic_strikes = {}              # user id -> consecutive strikes
+        self.paused_until = {}                   # user id -> timestamp
+        self.task_turns = {}                     # user id -> reserved follow-up turns
+        self.awaiting_details = {}               # user id -> bot asked for details
+        self.task_start = {}                     # user id -> history index of task start
+        self._load_usage()
+
+    def _trim_history(self, hist):
+        """Bound conversation growth without leaving orphan tool messages."""
+        limit = self.max_history
+        if not limit or limit <= 0 or len(hist) <= limit:
+            return
+        hist[:] = hist[-limit:]
+        while hist and hist[0].get("role") == "tool":
+            hist.pop(0)
+        while hist and hist[0].get("role") == "assistant" and hist[0].get("tool_calls"):
+            hist.pop(0)
+            while hist and hist[0].get("role") == "tool":
+                hist.pop(0)
+
+    def _trim_task_history(self, user, hist):
+        """Drop old turns before the task, but never the task in progress."""
+        start = self.task_start.get(user.id, 0)
+        if start > 0:
+            del hist[:start]
+            self.task_start[user.id] = 0
+
+    # ---------------------------------------------------------- usage control
+    def _current_day(self):
+        if callable(self._today):
+            return self._today()
+        if self._today:
+            return self._today
+        now = self.clock()
+        if isinstance(now, datetime):
+            return now.date().isoformat()
+        if isinstance(now, date):
+            return now.isoformat()
+        return datetime.fromtimestamp(now).date().isoformat()
+
+    def _load_usage(self):
+        if not self.usage_path or not self.usage_path.exists():
+            return
+        today = self._current_day()
+        try:
+            lines = self.usage_path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                user_id = record["user"]
+                day = record["date"]
+                tokens = max(0, int(record["tokens"]))
+            except (ValueError, TypeError, KeyError):
+                continue
+            self.usage_records[(user_id, day)] = tokens
+            if day == today:
+                self.token_usage[user_id] = {
+                    "day": day, "tokens": tokens, "warned": False, "limit": False,
+                }
+
+    def _save_usage(self):
+        if not self.usage_path:
+            return
+        self.usage_path.parent.mkdir(parents=True, exist_ok=True)
+        lines = [
+            json.dumps({"user": user_id, "date": day, "tokens": tokens}, ensure_ascii=False)
+            for (user_id, day), tokens in sorted(self.usage_records.items())
+        ]
+        self.usage_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+    def _usage(self, user):
+        day = self._current_day()
+        e = self.token_usage.get(user.id)
+        if e is None or e["day"] != day:
+            e = {"day": day, "tokens": 0, "warned": False, "limit": False}
+            self.token_usage[user.id] = e
+        return e
+
+    def _add_usage(self, user, tokens):
+        n = max(0, int(tokens or 0))
+        if not n:
+            return
+        e = self._usage(user)
+        e["tokens"] += n
+        self.usage_records[(user.id, e["day"])] = e["tokens"]
+        self._save_usage()
+
+    def _global_usage(self):
+        today = self._current_day()
+        return sum(tokens for (_, day), tokens in self.usage_records.items()
+                   if day == today)
+
+    def _budget_limit(self, user):
+        return self._usage(user)["tokens"] >= self.daily_token_budget
+
+    def _hard_limit(self, user):
+        return self._usage(user)["tokens"] >= self.daily_token_budget * (1 + self.budget_reserve_ratio)
+
+    def _hard_global_limit(self):
+        return self._global_usage() >= self.global_daily_token_limit * (1 + self.budget_reserve_ratio)
+
+    def _global_limit_reached(self):
+        return self._global_usage() >= self.global_daily_token_limit
+
+    def _reset_text(self):
+        try:
+            day = self._current_day()
+            return f"{(date.fromisoformat(day) + timedelta(days=1)).isoformat()} at 00:00"
+        except ValueError:
+            return "tomorrow at 00:00"
+
+    def _budget_reply(self, user):
+        return (f"You have reached your daily token budget. It resets on {self._reset_text()}. "
+                "The normal screens still work.")
+
+    def _global_budget_reply(self):
+        return (f"The global daily token limit has been reached. It resets on {self._reset_text()}. "
+                "The normal screens still work.")
+
+    def _recent_requests(self, user, now):
+        times = [t for t in self.request_times.get(user.id, [])
+                 if now - t < self.rate_window_seconds]
+        if times:
+            self.request_times[user.id] = times
+        else:
+            self.request_times.pop(user.id, None)
+        return times
+
+    def _rate_wait(self, user, now):
+        times = self._recent_requests(user, now)
+        if len(times) < self.max_requests_per_minute:
+            return 0
+        if not times:
+            return self.rate_window_seconds
+        return max(1, math.ceil(times[0] + self.rate_window_seconds - now))
+
+    def _record_request(self, user, now):
+        times = self._recent_requests(user, now)
+        times.append(now)
+        self.request_times[user.id] = times
+
+    def _rate_reply(self, wait_seconds):
+        return (f"You have reached the limit of {self.max_requests_per_minute} new requests per minute. "
+                f"It resets in {wait_seconds} seconds. The normal screens still work.")
+
+    def _pause_reply(self, user):
+        until = datetime.fromtimestamp(self.paused_until.get(user.id, self.clock())).strftime("%H:%M")
+        minutes = int(self.pause_seconds // 60)
+        return (f"You are paused for {minutes} minutes after repeated off-topic messages (until {until}). "
+                "The normal screens still work.")
+
+    def _notice(self, user):
+        e = self._usage(user)
+        if e["tokens"] >= self.daily_token_budget and not e["limit"]:
+            e["limit"] = True
+            e["warned"] = True
+            return self._budget_reply(user)
+        if e["tokens"] >= self.daily_token_budget * self.warn_ratio and not e["warned"]:
+            e["warned"] = True
+            return (f"Warning: you have used {int(self.warn_ratio * 100)}% of your daily token budget. "
+                    f"It resets on {self._reset_text()}.")
+        return None
+
+    def _in_progress(self, user):
+        return (self.pending.has_pending(user) or self.awaiting_details.get(user.id, False)
+                or self.task_turns.get(user.id, 0) > 0)
+
+    def _allow_followup(self, user):
+        if self._hard_limit(user) or self._hard_global_limit():
+            return False
+        left = self.task_turns.get(user.id, 0)
+        if left <= 0:
+            return False
+        self.task_turns[user.id] = left - 1
+        return True
+
+    def _strike(self, user):
+        n = self.off_topic_strikes.get(user.id, 0) + 1
+        if n >= self.off_topic_limit:
+            self.paused_until[user.id] = self.clock() + self.pause_seconds
+            self.off_topic_strikes[user.id] = 0
+            self.audit.log("paused", user, None, None, self.paused_until[user.id])
+        else:
+            self.off_topic_strikes[user.id] = n
+            self.audit.log("off_topic_strike", user, None, None, n)
+
+    def _record_fixed(self, user, text, reply):
+        hist = self.history.setdefault(user.id, [])
+        in_progress = self._in_progress(user)
+        if in_progress:
+            self._trim_task_history(user, hist)
+        else:
+            self._trim_history(hist)
+        hist.append({"role": "user", "content": text})
+        hist.append({"role": "assistant", "content": reply, "tool_calls": []})
+        if in_progress:
+            self._trim_task_history(user, hist)
+        else:
+            self._trim_history(hist)
+        return {"type": "message", "text": reply}
+
+    def _finish(self, user, out):
+        if not self.pending.has_pending(user) and not self.awaiting_details.get(user.id, False):
+            self.task_turns.pop(user.id, None)
+        hist = self.history.get(user.id, [])
+        if self._in_progress(user):
+            self._trim_task_history(user, hist)
+        else:
+            self.task_start.pop(user.id, None)
+            self._trim_history(hist)
+        notice = self._notice(user)
+        if notice:
+            out["warning"] = notice
+            out["text"] = ((out.get("text") or "") + "\n\n" + notice).strip()
+        return out
+
+    # ------------------------------------------------------------ chat turn
+    def handle_message(self, user, text):
+        text = text or ""
+        if len(text) > self.max_message_chars:
+            self.audit.log("message_too_long", user, None, None, len(text))
+            return {"type": "message",
+                    "text": f"Please keep messages under {self.max_message_chars} characters."}
+        word = text.strip().lower().rstrip("!.,")
+        if word in GREETINGS:
+            return self._record_fixed(user, text, GREETING_REPLY)
+        if word in THANKS:
+            return self._record_fixed(user, text, THANKS_REPLY)
+
+        now = self.clock()
+        paused_until = self.paused_until.get(user.id, 0)
+        if paused_until and paused_until <= now:
+            self.paused_until.pop(user.id, None)
+            self.off_topic_strikes.pop(user.id, None)
+            paused_until = 0
+        paused = paused_until > now
+        over_budget = self._budget_limit(user)
+        over_global = self._global_limit_reached()
+        in_progress = self._in_progress(user)
+        if paused or over_budget or over_global:
+            if not in_progress or not self._allow_followup(user):
+                if paused:
+                    event, reply = "paused", self._pause_reply(user)
+                elif over_budget:
+                    event, reply = "budget_refused", self._budget_reply(user)
+                else:
+                    event, reply = "global_budget_refused", self._global_budget_reply()
+                self.audit.log(event, user)
+                return {"type": "message", "text": reply}
+        elif not in_progress:
+            wait = self._rate_wait(user, now)
+            if wait:
+                self.audit.log("rate_refused", user, None, None, wait)
+                return {"type": "message", "text": self._rate_reply(wait)}
+
+        hist = self.history.setdefault(user.id, [])
+        if in_progress:
+            self._trim_task_history(user, hist)
+        else:
+            self._trim_history(hist)
+            self._record_request(user, now)
+        hist.append({"role": "user", "content": text})
+        if not in_progress:
+            self.task_start[user.id] = len(hist) - 1
+        else:
+            self.task_start.setdefault(user.id, 0)
+        cards = []
+        tools = [s.schema() for s in tools_for(user.role)]
+        for _ in range(self.max_steps):
+            version = active_version(user.role)
+            self.audit.log("model_request", user, None, None, version)
+            reply = self.llm.chat(system_prompt(user, self._current_day()), hist, tools,
+                                  max_tokens=self.max_answer_tokens)
+            self._add_usage(user, reply.usage)
+            hist.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls})
+            if not reply.tool_calls:
+                return self._finish(user, {"type": "message", "text": reply.text})
+            scope = next((c for c in reply.tool_calls if c.name == "out_of_scope"), None)
+            if scope is not None:
+                hist[-1]["tool_calls"] = [scope]
+                hist.append({"role": "tool", "tool_call_id": scope.id,
+                             "content": json.dumps({"status": "out_of_scope"})})
+                self.audit.log("out_of_scope", user, scope.name, scope.args)
+                self._strike(user)
+                out_text = OUT_OF_SCOPE_REPLY
+                if self.paused_until.get(user.id, 0) > self.clock():
+                    out_text += " " + self._pause_reply(user)
+                return self._finish(user, {"type": "message", "text": out_text})
+            for call in reply.tool_calls:
+                result, card = self._run_call(user, call)
+                hist.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
+                if not result.get("error"):
+                    self.off_topic_strikes.pop(user.id, None)
+                    self.awaiting_details.pop(user.id, None)
+                if card:
+                    cards.append(card)
+            if cards:   # the card text comes from code, never from the model
+                return self._finish(user, {"type": "confirm", "text": reply.text, "cards": cards})
+        self.audit.log("step_cap", user)
+        return self._finish(user, {"type": "message", "text": "I could not finish this. Please rephrase, or do it from the page."})
+
+    def _run_call(self, user, call):
+        spec = REGISTRY.get(call.name)
+        d = policy.check(user, spec, call.args, self.backend)
+        if not d.ok:
+            self.audit.log("denied", user, call.name, call.args, d.code)
+            if d.code == "missing":
+                self.awaiting_details[user.id] = True
+                if self.task_turns.get(user.id, 0) <= 0:
+                    self.task_turns[user.id] = self.followup_turns
+                return {"error": "missing_params", "missing": d.missing,
+                        "instruction": "Ask the user for these values. Do not guess."}, None
+            return {"error": d.code, "reason": d.reason}, None
+
+        if spec.kind == "read":
+            try:
+                out = spec.fn(self.backend, **d.args)
+            except BackendError as e:
+                self.audit.log("read_error", user, call.name, d.args, str(e))
+                return {"error": str(e)}, None
+            self.audit.log("read", user, call.name, d.args, "ok")
+            return {"data": out}, None
+
+        plan = None
+        if spec.plan_fn:
+            try:
+                plan = spec.plan_fn(self.backend, d.args)
+            except BackendError as e:
+                self.audit.log("plan_error", user, spec.name, d.args, str(e))
+                return {"error": str(e)}, None
+        summary = spec.summary_fn(d.args, plan) if spec.summary_fn else spec.summary.format(**d.args)
+        p = self.pending.create(user, spec.name, d.args, summary, plan=plan)
+        self.task_turns[user.id] = self.followup_turns
+        self.awaiting_details.pop(user.id, None)
+        self.audit.log("pending_created", user, spec.name, d.args, p.id)
+        card = {"pending_id": p.id, "summary": p.summary, "risk": spec.risk}
+        if plan is not None:
+            card["details"] = plan.get("changes", plan)
+        return ({"status": "pending_confirmation",
+                 "note": "NOT executed. The user must confirm on the card."},
+                card)
+
+    # ------------------------------------------------------ confirm / cancel
+    def confirm(self, user, pending_id):
+        action, err = self.pending.take(user, pending_id)
+        if err:
+            self.audit.log("confirm_rejected", user, None, {"pending_id": pending_id}, err)
+            return {"type": "error", "code": err, "text": ERRORS.get(err, "Not possible.")}
+        spec = REGISTRY[action.tool]
+        d = policy.check(user, spec, action.args, self.backend)   # re-check at execution time
+        if not d.ok:
+            self.audit.log("denied_at_confirm", user, spec.name, action.args, d.code)
+            return {"type": "error", "code": d.code, "text": d.reason}
+        try:
+            if spec.apply_fn:
+                result = spec.apply_fn(self.backend, d.args, action.plan)
+            else:
+                result = spec.fn(self.backend, **d.args)
+        except BackendError as e:
+            self.audit.log("exec_error", user, spec.name, d.args, str(e))
+            return {"type": "error", "code": str(e), "text": f"The change failed: {e}"}
+        self.audit.log("executed", user, spec.name, d.args, action.id)
+        # code-generated event so the model knows the result on the next turn
+        hist = self.history.setdefault(user.id, [])
+        hist.append(
+            {"role": "user", "content": f"(system event) Action {action.id} was confirmed and executed: {json.dumps(result)}"})
+        if not self.pending.has_pending(user):
+            self.task_turns.pop(user.id, None)
+            self.awaiting_details.pop(user.id, None)
+            self.task_start.pop(user.id, None)
+            self._trim_history(hist)
+        else:
+            self._trim_task_history(user, hist)
+        return {"type": "done", "result": result}
+
+    def cancel(self, user, pending_id):
+        ok = self.pending.cancel(user, pending_id)
+        if ok and not self.pending.has_pending(user):
+            self.task_turns.pop(user.id, None)
+            self.awaiting_details.pop(user.id, None)
+            self.task_start.pop(user.id, None)
+        self.audit.log("cancelled" if ok else "cancel_rejected", user, None, {"pending_id": pending_id})
+        return {"type": "cancelled" if ok else "error"}

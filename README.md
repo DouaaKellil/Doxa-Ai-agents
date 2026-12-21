@@ -65,3 +65,9 @@ For the full index, remove `QDRANT_PATH` or set it to `qdrant_storage`.
 - `.env` contains secrets and is ignored by Git.
 - The demo does not rebuild the index. If the index is missing or empty, run the
   ingestion command first.
+
+## Doxa assistant (from the ishraq branch)
+
+The merged repo also contains the Doxa action-chatbot starter in `doxa_assistant (2)/`.
+See `doxa_assistant (2)/README.md` for its setup, tests and evals.
+

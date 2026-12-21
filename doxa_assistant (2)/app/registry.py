@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from .document_access import search_documents
 from .mock_backend import BackendError
 
 
@@ -240,7 +241,7 @@ REGISTRY = {
             required=[],
             kind="read", risk="internal",
             roles={"internal_evaluator", "recruiter", "assessor"},
-            fn=lambda b, **a: b.list_interviews(**a),
+            fn=lambda b, user=None, search=None, **a: b.list_interviews(**a),
             scope_param="assessor_id",
         ),
         ToolSpec(
@@ -250,7 +251,7 @@ REGISTRY = {
             required=["interview_id"],
             kind="read", risk="internal",
             roles={"internal_evaluator", "assessor"},
-            fn=lambda b, **a: b.get_scores(**a),
+            fn=lambda b, user=None, search=None, **a: b.get_scores(**a),
             interview_param="interview_id",
             precondition=_blind_rule,
         ),
@@ -261,9 +262,22 @@ REGISTRY = {
             required=["interview_id"],
             kind="read", risk="internal",
             roles={"internal_evaluator", "assessor"},
-            fn=lambda b, **a: b.get_interview_questions(**a),
+            fn=lambda b, user=None, search=None, **a: b.get_interview_questions(**a),
             interview_param="interview_id",
             precondition=_questions_rule,
+        ),
+        ToolSpec(
+            name="search_documents",
+            description=(
+                "Search candidate CVs by skill or experience. Returns compact suggestions with a "
+                "short quote and page number, only for CVs the user may access. Never returns full "
+                "CV text and never rejects a candidate."
+            ),
+            properties={"query": "What to look for in the CVs, for example 'kubernetes experience'."},
+            required=["query"],
+            kind="read", risk="internal",
+            roles={"recruiter", "internal_evaluator", "assessor"},
+            fn=lambda b, user=None, search=None, query=None: search_documents(user, query, b, search),
         ),
         ToolSpec(
             name="save_draft",

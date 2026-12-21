@@ -36,9 +36,10 @@ class AssistantService:
                  followup_turns=3, budget_reserve_ratio=0.10,
                  max_requests_per_minute=10, rate_window_seconds=60,
                  global_daily_token_limit=1_000_000,
-                 usage_path=DEFAULT_USAGE_PATH):
+                 usage_path=DEFAULT_USAGE_PATH, search_fn=None):
         self.llm = llm
         self.backend = backend or MockBackend()
+        self.search_fn = search_fn               # CV retriever for the search_documents tool
         self.clock = clock
         self.pending = PendingStore(ttl, clock)
         self.audit = AuditLog(clock=clock)
@@ -395,7 +396,9 @@ class AssistantService:
 
         if spec.kind == "read":
             try:
-                out = spec.fn(self.backend, **d.args)
+                # Read tools may ask for the authenticated user and the CV retriever;
+                # the ones that do not simply ignore them.
+                out = spec.fn(self.backend, user=user, search=self.search_fn, **d.args)
             except BackendError as e:
                 self.audit.log("read_error", user, call.name, d.args, str(e))
                 return {"error": str(e)}, None

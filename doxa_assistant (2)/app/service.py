@@ -27,6 +27,56 @@ THANKS = {"thanks", "thank you", "merci", "merci beaucoup"}
 DEFAULT_USAGE_PATH = Path(__file__).resolve().parent.parent / "usage.jsonl"
 
 
+# ---- per-request token accounting: counts only, never content ----
+_TIKTOKEN = None
+_TIKTOKEN_TRIED = False
+
+
+def _count_tokens(text):
+    """Token count for logging. Uses tiktoken (cl100k_base) when it is available and
+    falls back to ~4 characters per token otherwise. Returns a number; the text itself
+    is never stored or logged."""
+    if not text:
+        return 0
+    global _TIKTOKEN, _TIKTOKEN_TRIED
+    if not _TIKTOKEN_TRIED:
+        _TIKTOKEN_TRIED = True
+        try:
+            import tiktoken
+            _TIKTOKEN = tiktoken.get_encoding("cl100k_base")
+        except Exception:
+            _TIKTOKEN = None
+    if _TIKTOKEN is not None:
+        return max(1, len(_TIKTOKEN.encode(text, disallowed_special=())))
+    return max(1, math.ceil(len(text) / 4))
+
+
+def _tool_call_tokens(tool_calls):
+    if not tool_calls:
+        return 0
+    serialised = [{"name": getattr(tc, "name", ""), "args": getattr(tc, "args", {})}
+                  for tc in tool_calls]
+    return _count_tokens(json.dumps(serialised, ensure_ascii=False, default=str))
+
+
+def _history_tokens(hist):
+    return sum(_count_tokens(m.get("content") or "") + _tool_call_tokens(m.get("tool_calls"))
+               for m in (hist or []))
+
+
+def token_breakdown(system_text, tools, hist, reply):
+    """Split one model request into system prompt / tool descriptions / history / answer.
+    Counts only - no prompt, tool, history or answer content is kept."""
+    parts = {
+        "system_prompt": _count_tokens(system_text),
+        "tool_descriptions": _count_tokens(json.dumps(tools, ensure_ascii=False, default=str)),
+        "history": _history_tokens(hist),
+        "answer": _count_tokens(reply.text or "") + _tool_call_tokens(reply.tool_calls),
+    }
+    parts["total"] = sum(parts.values())
+    return parts
+
+
 class AssistantService:
     def __init__(self, llm, backend=None, ttl=600, max_steps=6, clock=time.time,
                  today=None, max_history=40,
@@ -345,8 +395,9 @@ class AssistantService:
         for _ in range(self.max_steps):
             version = active_version(user.role)
             self.audit.log("model_request", user, None, None, version)
+            sys_text = system_prompt(user, self._current_day())
             try:
-                reply = self.llm.chat(system_prompt(user, self._current_day()), hist, tools,
+                reply = self.llm.chat(sys_text, hist, tools,
                                        max_tokens=self.max_answer_tokens)
             except Exception as e:             # I1: model error -> say it failed, change nothing, allow retry
                 del hist[mark:]
@@ -357,6 +408,9 @@ class AssistantService:
                 self.audit.log("model_error", user, None, None, str(e))
                 return {"type": "error", "code": "model_error",
                         "text": "The model could not be reached. Nothing was changed. Please try again."}
+            # Per-request token accounting: counts only, never content.
+            self.audit.log("token_breakdown", user, None, None,
+                           token_breakdown(sys_text, tools, hist, reply))
             self._add_usage(user, reply.usage)
             hist.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls})
             if not reply.tool_calls:

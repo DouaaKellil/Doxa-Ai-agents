@@ -483,3 +483,32 @@ def test_pause_does_not_block_the_answer_to_a_bot_question():
     out2 = svc.handle_message(SOFIA, "interview I-1")          # the user answers the question
     assert llm.calls == 3                                      # the answer reaches the model
     assert "paused" not in (out2.get("text") or "").lower()     # ...and it is not a pause reply
+
+
+def test_token_breakdown_is_logged_per_request_with_counts_only():
+    svc, llm = make([LLMReply(text="short answer")])
+    svc.handle_message(SOFIA, "list my interviews")
+    events = [e for e in svc.audit.events if e["event"] == "token_breakdown"]
+    assert len(events) == 1                                    # one entry per model request
+    b = events[0]["outcome"]
+    assert set(b) == {"system_prompt", "tool_descriptions", "history", "answer", "total"}
+    assert all(isinstance(v, int) for v in b.values())          # counts only
+    assert b["total"] == b["system_prompt"] + b["tool_descriptions"] + b["history"] + b["answer"]
+    assert b["system_prompt"] > 0 and b["tool_descriptions"] > 0 and b["answer"] > 0
+    # Counts only: no prompt, tool, history or answer content is kept in the log.
+    blob = json.dumps(events[0], default=str)
+    assert "list my interviews" not in blob                     # the user message is absent
+    assert "short answer" not in blob                          # the answer text is absent
+
+
+def test_token_breakdown_is_logged_for_each_model_request():
+    svc, llm = make([
+        LLMReply(tool_calls=[call("list_interviews")]),        # step 1: tool call
+        LLMReply(text="Here are the interviews."),             # step 2: answer
+    ])
+    svc.handle_message(SOFIA, "list interviews")
+    assert llm.calls == 2
+    events = [e for e in svc.audit.events if e["event"] == "token_breakdown"]
+    assert len(events) == 2                                    # one per model request
+    # The second request carries a longer history (the tool call and its result).
+    assert events[1]["outcome"]["history"] > events[0]["outcome"]["history"]

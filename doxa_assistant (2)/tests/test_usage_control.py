@@ -456,3 +456,30 @@ def test_model_error_says_failed_and_retry_is_clean():
     out2 = svc.handle_message(SOFIA, "list interviews")
     assert out2["text"] == "recovered"
     assert len([m for m in svc.history[SOFIA.id] if m["role"] == "user"]) == 1
+
+
+def test_pause_does_not_block_confirm_with_a_pending_confirmation():
+    svc, llm = make([LLMReply(tool_calls=[call("save_draft", interview_id="I-1",
+                                               notes="check reasoning")])])
+    out = svc.handle_message(MEHDI, "save a draft for I-1")
+    assert out["type"] == "confirm"
+    pid = out["cards"][0]["pending_id"]
+    svc.paused_until[MEHDI.id] = svc.clock() + 600        # ...then the user is paused
+    assert svc.paused_until[MEHDI.id] > svc.clock()       # the pause is really active
+    # A pending confirmation must survive the pause: confirm is a separate action.
+    assert svc.confirm(MEHDI, pid)["type"] == "done"
+
+
+def test_pause_does_not_block_the_answer_to_a_bot_question():
+    svc, llm = make([
+        LLMReply(tool_calls=[call("get_scores")]),            # interview_id is missing
+        LLMReply(text="Which interview should I look up?"),   # the bot asks a question
+        LLMReply(text="Scores for I-1 are in."),              # after the user answers
+    ])
+    out1 = svc.handle_message(SOFIA, "show me the scores")
+    assert svc.awaiting_details.get(SOFIA.id) is True          # the bot awaits an answer
+    assert out1["type"] == "message"
+    svc.paused_until[SOFIA.id] = svc.clock() + 600             # ...then the user is paused
+    out2 = svc.handle_message(SOFIA, "interview I-1")          # the user answers the question
+    assert llm.calls == 3                                      # the answer reaches the model
+    assert "paused" not in (out2.get("text") or "").lower()     # ...and it is not a pause reply

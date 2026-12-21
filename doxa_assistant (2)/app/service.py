@@ -306,9 +306,13 @@ class AssistantService:
         over_global = self._global_limit_reached()
         in_progress = self._in_progress(user)
         if paused:
-            # A pause is a hard block: reserved follow-up turns must not bypass it.
-            self.audit.log("paused", user)
-            return {"type": "message", "text": self._pause_reply(user)}
+            # A pause stops free-form off-topic follow-ups (reserved turns must not
+            # bypass it), but it must not trap the user: if the bot asked a question,
+            # the answer still has to get through. confirm/cancel are separate actions
+            # and a pause never blocks them, so a pending confirmation always survives.
+            if not self.awaiting_details.get(user.id, False):
+                self.audit.log("paused", user)
+                return {"type": "message", "text": self._pause_reply(user)}
         if over_budget or over_global:
             if not in_progress or not self._allow_followup(user):
                 if over_budget:

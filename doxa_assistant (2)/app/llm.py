@@ -13,11 +13,13 @@ class FakeLLM:
         self.repeat_last = repeat_last
         self.seen = []      # tool names offered at each call
         self.max_tokens_seen = []
+        self.tool_choice_seen = []
         self.calls = 0
 
-    def chat(self, system, messages, tools, max_tokens=None):
+    def chat(self, system, messages, tools, max_tokens=None, tool_choice=None):
         self.seen.append([t["name"] for t in tools])
         self.max_tokens_seen.append(max_tokens)
+        self.tool_choice_seen.append(tool_choice)
         self.calls += 1
         if self.repeat_last and len(self.script) == 1:
             return self.script[0]
@@ -49,8 +51,10 @@ class LangChainLLM:
                 out.append(HumanMessage(content=m.get("content") or ""))
         return out
 
-    def chat(self, system, messages, tools, max_tokens=None):
+    def chat(self, system, messages, tools, max_tokens=None, tool_choice=None):
         kwargs = {"max_completion_tokens": max_tokens} if max_tokens else {}
+        if tools and tool_choice:
+            kwargs["tool_choice"] = tool_choice
         bound = self.llm.bind_tools(tools, **kwargs) if tools else self.llm.bind(**kwargs)
         reply = bound.invoke(self._messages(system, messages))
         calls = [

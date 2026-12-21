@@ -287,6 +287,19 @@ REGISTRY = {
             fn=lambda b, **a: {"status": "out_of_scope"},
         ),
         ToolSpec(
+            name="ask_user",
+            description=(
+                "Ask the user one short clarifying question or give a brief refusal/reply when "
+                "no other recruitment tool applies. Do not use this for unrelated off-topic "
+                "requests; use out_of_scope for those."
+            ),
+            properties={"message": "Short clarifying question or brief reply for the user."},
+            required=["message"],
+            kind="read", risk="internal",
+            roles={"internal_evaluator", "recruiter", "assessor", "manager", "hr"},
+            fn=lambda b, user=None, search=None, message="": {"status": "ask_user", "message": message},
+        ),
+        ToolSpec(
             name="list_interviews",
             description="List interviews, optionally for one assessor. Returns id, candidate, assessor, slot, status.",
             properties={"assessor_id": "Assessor id, for example 'mehdi'. Optional."},

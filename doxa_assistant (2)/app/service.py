@@ -397,13 +397,15 @@ class AssistantService:
             self.task_start.setdefault(user.id, 0)
         cards = []
         tools = [s.schema() for s in tools_for(user.role)]
-        for _ in range(self.max_steps):
+        for step in range(self.max_steps):
             version = active_version(user.role)
             self.audit.log("model_request", user, None, None, version)
             sys_text = system_prompt(user, self._current_day())
+            tool_choice = "required" if step == 0 and tools else None
             try:
                 reply = self.llm.chat(sys_text, hist, tools,
-                                       max_tokens=self.max_answer_tokens)
+                                       max_tokens=self.max_answer_tokens,
+                                       tool_choice=tool_choice)
             except Exception as e:             # I1: model error -> say it failed, change nothing, allow retry
                 del hist[mark:]
                 if prev_task_start is None:
@@ -431,6 +433,16 @@ class AssistantService:
                 if self.paused_until.get(user.id, 0) > self.clock():
                     out_text += " " + self._pause_reply(user)
                 return self._finish(user, {"type": "message", "text": out_text})
+            ask = next((c for c in reply.tool_calls if c.name == "ask_user"), None)
+            if ask is not None:
+                msg = str((ask.args or {}).get("message") or "").strip()
+                hist[-1]["tool_calls"] = [ask]
+                hist.append({"role": "tool", "tool_call_id": ask.id,
+                             "content": json.dumps({"status": "ask_user"})})
+                if "?" in msg:
+                    self.awaiting_details[user.id] = True
+                self.audit.log("ask_user", user, ask.name, ask.args)
+                return self._finish(user, {"type": "message", "text": msg})
             for call in reply.tool_calls:
                 result, card = self._run_call(user, call)
                 hist.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})

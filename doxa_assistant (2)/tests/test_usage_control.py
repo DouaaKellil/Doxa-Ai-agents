@@ -427,7 +427,7 @@ class FlakyLLM:
         self.fail_first = fail_first
         self.calls = 0
 
-    def chat(self, system, messages, tools, max_tokens=None):
+    def chat(self, system, messages, tools, max_tokens=None, tool_choice=None):
         self.calls += 1
         if self.calls <= self.fail_first:
             raise RuntimeError("model unavailable")

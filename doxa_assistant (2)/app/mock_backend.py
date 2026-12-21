@@ -6,6 +6,21 @@ OCCUPIED_STATES = {"SCHEDULED", "NEEDS_RESCHEDULE", "PROPOSED"}
 SHORTLISTABLE_STATES = {"NEW"}
 BOOKED_STATES = {"SCHEDULED", "PROPOSED"}
 WITHDRAWABLE_STATES = {"SCHEDULED", "PROPOSED", "NEEDS_RESCHEDULE"}
+REQUEST_STATES = {"DRAFT", "SUBMITTED", "APPROVED", "DENIED", "NEEDS_INFO"}
+REQUEST_EDITABLE_STATES = {"DRAFT", "NEEDS_INFO"}
+REQUEST_REQUIRED_FIELDS = (
+    "title", "reason", "positions", "location", "responsibilities", "must_have_skills",
+)
+REQUEST_TRANSITIONS = {
+    "manager": {
+        "DRAFT": {"SUBMITTED"},
+        "NEEDS_INFO": {"SUBMITTED"},
+    },
+    "hr": {
+        "SUBMITTED": {"APPROVED", "NEEDS_INFO", "DENIED"},
+    },
+}
+_UNSET = object()
 
 
 class BackendError(Exception):
@@ -46,6 +61,7 @@ class MockBackend:
                 "interview_type": "Technical interview",
                 "place": "Doxa HQ",
                 "assigned_users": ["ines"],
+                "request_id": "R-4",
             },
             "J-2": {
                 "title": "Database Engineer",
@@ -53,6 +69,7 @@ class MockBackend:
                 "interview_type": "Technical interview",
                 "place": "Doxa HQ",
                 "assigned_users": ["ines"],
+                "request_id": "R-6",
             },
         }
         self.applications = {
@@ -73,6 +90,145 @@ class MockBackend:
             ],
         }
         self.interview_questions = {}
+        self.requests = {
+            "R-1": {
+                "manager_id": "nadia",
+                "title": "Frontend Developer",
+                "reason": "Support Q1 portal launch",
+                "positions": 1,
+                "location": "Algiers",
+                "responsibilities": "Build recruitment UI screens",
+                "must_have_skills": ["typescript", "react"],
+                "learnable_skills": ["nextjs"],
+                "status": "DRAFT",
+                "history": [{
+                    "actor": "nadia", "role": "manager", "from": None, "to": "DRAFT",
+                    "reason": "Draft created", "time": "2026-12-18T09:00:00",
+                }],
+            },
+            "R-2": {
+                "manager_id": "nadia",
+                "title": "Cloud Engineer",
+                "reason": "Replace departing engineer",
+                "positions": 1,
+                "location": "Remote",
+                "responsibilities": "Maintain CI/CD and Kubernetes clusters",
+                "must_have_skills": ["kubernetes", "linux"],
+                "learnable_skills": ["terraform"],
+                "status": "SUBMITTED",
+                "history": [
+                    {
+                        "actor": "nadia", "role": "manager", "from": None, "to": "DRAFT",
+                        "reason": "Draft created", "time": "2026-12-15T10:00:00",
+                    },
+                    {
+                        "actor": "nadia", "role": "manager", "from": "DRAFT", "to": "SUBMITTED",
+                        "reason": "Replace departing engineer", "time": "2026-12-16T11:00:00",
+                    },
+                ],
+            },
+            "R-3": {
+                "manager_id": "nadia",
+                "title": "QA Engineer",
+                "reason": "Automate release checks",
+                "positions": 1,
+                "location": "Algiers",
+                "responsibilities": "Write automated integration tests",
+                "must_have_skills": ["pytest", "automation"],
+                "learnable_skills": ["playwright"],
+                "status": "NEEDS_INFO",
+                "history": [
+                    {
+                        "actor": "nadia", "role": "manager", "from": None, "to": "DRAFT",
+                        "reason": "Draft created", "time": "2026-12-12T09:00:00",
+                    },
+                    {
+                        "actor": "nadia", "role": "manager", "from": "DRAFT", "to": "SUBMITTED",
+                        "reason": "Automate release checks", "time": "2026-12-13T10:00:00",
+                    },
+                    {
+                        "actor": "hanane", "role": "hr", "from": "SUBMITTED", "to": "NEEDS_INFO",
+                        "reason": "Specify contract type", "time": "2026-12-14T15:00:00",
+                    },
+                ],
+            },
+            "R-4": {
+                "manager_id": "karim",
+                "title": "Solutions Architect",
+                "reason": "Lead platform design",
+                "positions": 1,
+                "location": "Algiers",
+                "responsibilities": "Design scalable recruitment services",
+                "must_have_skills": ["architecture", "databases"],
+                "learnable_skills": [],
+                "status": "APPROVED",
+                "history": [
+                    {
+                        "actor": "karim", "role": "manager", "from": None, "to": "DRAFT",
+                        "reason": "Draft created", "time": "2026-12-08T09:00:00",
+                    },
+                    {
+                        "actor": "karim", "role": "manager", "from": "DRAFT", "to": "SUBMITTED",
+                        "reason": "Lead platform design", "time": "2026-12-09T14:00:00",
+                    },
+                    {
+                        "actor": "hanane", "role": "hr", "from": "SUBMITTED", "to": "APPROVED",
+                        "reason": "Budget confirmed", "time": "2026-12-10T16:00:00",
+                    },
+                ],
+            },
+            "R-5": {
+                "manager_id": "karim",
+                "title": "Security Analyst",
+                "reason": "Expand security team",
+                "positions": 1,
+                "location": "Oran",
+                "responsibilities": "Monitor security alerts",
+                "must_have_skills": ["siem", "networking"],
+                "learnable_skills": [],
+                "status": "DENIED",
+                "history": [
+                    {
+                        "actor": "karim", "role": "manager", "from": None, "to": "DRAFT",
+                        "reason": "Draft created", "time": "2026-12-05T09:00:00",
+                    },
+                    {
+                        "actor": "karim", "role": "manager", "from": "DRAFT", "to": "SUBMITTED",
+                        "reason": "Expand security team", "time": "2026-12-06T12:00:00",
+                    },
+                    {
+                        "actor": "hanane", "role": "hr", "from": "SUBMITTED", "to": "DENIED",
+                        "reason": "Position deferred to next year", "time": "2026-12-07T10:00:00",
+                    },
+                ],
+            },
+            "R-6": {
+                "manager_id": "nadia",
+                "title": "Database Engineer",
+                "reason": "Scale reporting queries",
+                "positions": 1,
+                "location": "Algiers",
+                "responsibilities": "Tune schemas and backups",
+                "must_have_skills": ["databases"],
+                "learnable_skills": [],
+                "status": "APPROVED",
+                "history": [
+                    {
+                        "actor": "nadia", "role": "manager", "from": None, "to": "DRAFT",
+                        "reason": "Draft created", "time": "2026-12-08T10:00:00",
+                    },
+                    {
+                        "actor": "nadia", "role": "manager", "from": "DRAFT", "to": "SUBMITTED",
+                        "reason": "Scale reporting queries", "time": "2026-12-09T11:00:00",
+                    },
+                    {
+                        "actor": "hanane", "role": "hr", "from": "SUBMITTED", "to": "APPROVED",
+                        "reason": "Approved for Q1", "time": "2026-12-10T12:00:00",
+                    },
+                ],
+            },
+        }
+        self.candidate_opinions = {}
 
     @staticmethod
     def validate_score(score):
@@ -805,3 +961,175 @@ class MockBackend:
         interview.pop("proposed_slot", None)
         interview["status"] = "NEEDS_RESCHEDULE"
         return {"interview": interview_id, "status": "NEEDS_RESCHEDULE"}
+
+    # -------------------------------------------------------- hiring requests
+    def _next_request_id(self):
+        existing = [int(rid.split("-")[1]) for rid in self.requests if rid.startswith("R-")]
+        return f"R-{max(existing, default=0) + 1}"
+
+    def _record_transition(self, req, actor, role, to_status, reason):
+        entry = {
+            "actor": actor,
+            "role": role,
+            "from": req["status"],
+            "to": to_status,
+            "reason": reason,
+            "time": self._current_time().isoformat(timespec="seconds"),
+        }
+        req["status"] = to_status
+        req["history"].append(entry)
+
+    def _transition_request(self, req, actor, role, to_status, reason):
+        allowed = REQUEST_TRANSITIONS.get(role, {}).get(req["status"], set())
+        if to_status not in allowed:
+            raise BackendError(f"bad_state:{req['status']}")
+        self._record_transition(req, actor, role, to_status, reason)
+
+    @staticmethod
+    def _missing_request_fields(req):
+        missing = []
+        for field in REQUEST_REQUIRED_FIELDS:
+            value = req.get(field)
+            if field == "positions":
+                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                    missing.append(field)
+            elif field == "must_have_skills":
+                if not isinstance(value, list) or not [s for s in value if str(s or "").strip()]:
+                    missing.append(field)
+            elif not str(value or "").strip():
+                missing.append(field)
+        return missing
+
+    def _require_owner(self, req, manager_id):
+        if req["manager_id"] != manager_id:
+            raise BackendError("not_owner")
+
+    def get_request(self, request_id):
+        if request_id not in self.requests:
+            raise NotFound(f"unknown_request:{request_id}")
+        return self.requests[request_id]
+
+    def list_requests(self, status=None):
+        if status is not None and status not in REQUEST_STATES:
+            raise BackendError("bad_status")
+        return [
+            {"id": rid, **req}
+            for rid, req in self.requests.items()
+            if status in (None, req["status"])
+        ]
+
+    def get_my_requests(self, manager_id, status=None):
+        if status is not None and status not in REQUEST_STATES:
+            raise BackendError("bad_status")
+        return [
+            {"id": rid, **req}
+            for rid, req in self.requests.items()
+            if req["manager_id"] == manager_id and status in (None, req["status"])
+        ]
+
+    def get_request_history(self, request_id):
+        return list(self.get_request(request_id)["history"])
+
+    def save_request_draft(self, manager_id, request_id=None, title=_UNSET, reason=_UNSET,
+                           positions=_UNSET, location=_UNSET, responsibilities=_UNSET,
+                           must_have_skills=_UNSET, learnable_skills=_UNSET):
+        updates = {
+            name: value
+            for name, value in (
+                ("title", title),
+                ("reason", reason),
+                ("positions", positions),
+                ("location", location),
+                ("responsibilities", responsibilities),
+                ("must_have_skills", must_have_skills),
+                ("learnable_skills", learnable_skills),
+            )
+            if value is not _UNSET
+        }
+        if request_id is None:
+            rid = self._next_request_id()
+            req = {
+                "manager_id": manager_id,
+                "title": updates.get("title", ""),
+                "reason": updates.get("reason", ""),
+                "positions": updates.get("positions"),
+                "location": updates.get("location", ""),
+                "responsibilities": updates.get("responsibilities", ""),
+                "must_have_skills": list(updates["must_have_skills"]) if updates.get("must_have_skills") is not None else [],
+                "learnable_skills": list(updates["learnable_skills"]) if updates.get("learnable_skills") is not None else [],
+                "status": None,
+                "history": [],
+            }
+            self._record_transition(req, manager_id, "manager", "DRAFT", "Draft created")
+            self.requests[rid] = req
+            return {"id": rid, **req}
+
+        req = self.get_request(request_id)
+        self._require_owner(req, manager_id)
+        if req["status"] not in REQUEST_EDITABLE_STATES:
+            raise BackendError(f"bad_state:{req['status']}")
+        for key, value in updates.items():
+            req[key] = list(value) if key in ("must_have_skills", "learnable_skills") and value is not None else value
+        return {"id": request_id, **req}
+
+    def submit_request(self, request_id, manager_id):
+        req = self.get_request(request_id)
+        self._require_owner(req, manager_id)
+        if req["status"] not in REQUEST_EDITABLE_STATES:
+            raise BackendError(f"bad_state:{req['status']}")
+        missing = self._missing_request_fields(req)
+        if missing:
+            raise BackendError(f"missing_fields:{','.join(missing)}")
+        self._transition_request(req, manager_id, "manager", "SUBMITTED", req["reason"].strip())
+        return {"id": request_id, **req}
+
+    def owns_application(self, application_id, manager_id):
+        app = self.get_application(application_id)
+        job = self.jobs.get(app["job"])
+        req_id = job.get("request_id") if job else None
+        req = self.requests.get(req_id) if req_id else None
+        return req is not None and req["manager_id"] == manager_id
+
+    def give_candidate_opinion(self, application_id, manager_id, opinion):
+        app = self.get_application(application_id)
+        if not self.owns_application(application_id, manager_id):
+            raise BackendError("not_owner")
+        if app["status"] != "SHORTLISTED":
+            raise BackendError(f"bad_state:{app['status']}")
+        text = str(opinion or "").strip()
+        if not text:
+            raise BackendError("blank_opinion")
+        record = {
+            "application_id": application_id,
+            "manager_id": manager_id,
+            "opinion": text,
+            "advisory": True,
+            "time": self._current_time().isoformat(timespec="seconds"),
+        }
+        self.candidate_opinions[(application_id, manager_id)] = record
+        return record
+
+    def approve_request(self, request_id, hr_id, reason=None):
+        req = self.get_request(request_id)
+        self._transition_request(req, hr_id, "hr", "APPROVED", str(reason or "").strip())
+        return {"id": request_id, **req}
+
+    def ask_clarification(self, request_id, hr_id, reason):
+        req = self.get_request(request_id)
+        if req["status"] not in REQUEST_TRANSITIONS["hr"]:
+            raise BackendError(f"bad_state:{req['status']}")
+        text = str(reason or "").strip()
+        if not text:
+            raise BackendError("blank_reason")
+        self._transition_request(req, hr_id, "hr", "NEEDS_INFO", text)
+        return {"id": request_id, **req}
+
+    def deny_request(self, request_id, hr_id, reason):
+        req = self.get_request(request_id)
+        if req["status"] not in REQUEST_TRANSITIONS["hr"]:
+            raise BackendError(f"bad_state:{req['status']}")
+        text = str(reason or "").strip()
+        if not text:
+            raise BackendError("blank_reason")
+        self._transition_request(req, hr_id, "hr", "DENIED", text)
+        return {"id": request_id, **req}

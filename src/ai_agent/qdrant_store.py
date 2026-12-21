@@ -13,14 +13,24 @@ COLLECTION_NAME = "cv_collection"
 VECTOR_SIZE = 384
 
 
+def reset_collection(storage_path: str = "qdrant_storage") -> None:
+    """Create an empty collection before a fresh ingestion run."""
+    client = QdrantClient(path=storage_path)
+    try:
+        if client.collection_exists(collection_name=COLLECTION_NAME):
+            client.delete_collection(collection_name=COLLECTION_NAME)
+        client.create_collection(
+            collection_name=COLLECTION_NAME,
+            vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
+        )
+    finally:
+        client.close()
+
+
 def store_chunks(
     embedded_chunks: list[dict],
     storage_path: str = "qdrant_storage",
 ) -> int:
-
-    if not embedded_chunks:
-        return 0
-
     client = QdrantClient(path=storage_path)
 
     try:
@@ -53,7 +63,7 @@ def store_chunks(
                 )
 
             point_id = str(
-                uuid5(NAMESPACE_URL, chunk["chunk_id"])
+                uuid5(NAMESPACE_URL, f"{chunk['candidate_id']}:{chunk['chunk_id']}")
             )
 
             points.append(
@@ -65,6 +75,9 @@ def store_chunks(
                         "candidate_id": chunk["candidate_id"],
                         "source": chunk["source"],
                         "text": chunk["text"],
+                        "doc_type": "resume",
+                        "job_id": chunk.get("job_id"),
+                        "section": chunk.get("section"),
                         "embedding_model": chunk["embedding_model"],
                     },
                 )

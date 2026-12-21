@@ -1,8 +1,15 @@
 from sentence_transformers import SentenceTransformer
+from functools import lru_cache
 
 
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 EMBEDDING_DIMENSION = 384
+
+
+@lru_cache(maxsize=1)
+def get_embedding_model() -> SentenceTransformer:
+    """Load the local embedding model once for the whole ingestion run."""
+    return SentenceTransformer(MODEL_NAME)
 
 
 def embed_chunks(
@@ -22,7 +29,7 @@ def embed_chunks(
     if batch_size <= 0:
         raise ValueError("batch_size must be greater than zero.")
 
-    model = SentenceTransformer(MODEL_NAME)
+    model = get_embedding_model()
 
     embedded_chunks = []
 
@@ -34,7 +41,7 @@ def embed_chunks(
         vectors = model.encode(
             texts,
             batch_size=batch_size,
-            show_progress_bar=True,
+            show_progress_bar=False,
             convert_to_numpy=True,
             normalize_embeddings=True,
         )

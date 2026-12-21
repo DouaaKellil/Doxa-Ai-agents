@@ -1,35 +1,52 @@
-from ai_agent.loader import load_pdf
-from ai_agent.chunker import chunk_text
-from ai_agent.embedder import embed_chunks
-from ai_agent.qdrant_store import store_chunks
+﻿import os
+
+from qdrant_client import QdrantClient
+
+from ai_agent.qdrant_store import COLLECTION_NAME
+from ai_agent.rag import answer_question
+from ai_agent.retriever import get_client
 
 
-def main():
+def main() -> None:
+    storage_path = os.environ.get("QDRANT_PATH", "qdrant_storage")
+    client = QdrantClient(path=storage_path)
+    try:
+        if not client.collection_exists(collection_name=COLLECTION_NAME):
+            print(f"Index not found at '{storage_path}'. Run: uv run python -m ai_agent.ingest")
+            return
+        point_count = client.count(collection_name=COLLECTION_NAME, exact=True).count
+    finally:
+        client.close()
 
-    pdf_path = "documents/cvs/CV-0001.pdf"
-    candidate_id = "CV-0001"
+    print(f"Index ready: {point_count} points in '{storage_path}'")
+    if point_count == 0:
+        print("Index is empty. Run: uv run python -m ai_agent.ingest")
+        return
 
-    # Step 1: Extract text
-    text = load_pdf(pdf_path)
+    query = "Which candidates have Python programming experience?"
+    print("\nQuestion:", query)
 
-    # Step 2: Split text into chunks
-    chunks = chunk_text(
-        text=text,
-        source=pdf_path,
-        candidate_id=candidate_id,
-    )
+    answer = answer_question(query, storage_path=storage_path, doc_type="resume")
 
-    print(f"Total chunks: {len(chunks)}")
+    print("\nPASSAGES USED (same as cited sources):")
+    if not answer["passages"]:
+        print("No passages found.")
+    else:
+        for index, passage in enumerate(answer["passages"], start=1):
+            print("\n" + "=" * 60)
+            print(f"Passage {index}")
+            print("Candidate:", passage["candidate_id"])
+            print("Chunk:", passage["chunk_id"])
+            print("Source:", passage["source"])
+            print("Score:", round(passage["score"], 4) if passage.get("score") is not None else "n/a")
+            print("Text:\n", passage["text"])
 
-    # Step 3: Generate embeddings
-    embedded_chunks = embed_chunks(chunks)
+    print("\nGROUNDED ANSWER")
+    print(answer["answer"])
+    print("Sources:", answer["sources"])
 
-    print(f"Embedded chunks: {len(embedded_chunks)}")
-
-    # Step 4: Store chunks in Qdrant
-    total_points = store_chunks(embedded_chunks)
-
-    print(f"Total points in Qdrant: {total_points}")
+    get_client(storage_path).close()
+    get_client.cache_clear()
 
 
 if __name__ == "__main__":

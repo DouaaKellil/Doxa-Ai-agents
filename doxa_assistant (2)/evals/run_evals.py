@@ -6,6 +6,7 @@ import json
 import os
 import sys
 
+from app.env import load_env
 from app.models import User
 from app.service import AssistantService
 
@@ -52,6 +53,7 @@ def evaluate(case, svc, outs):
 
 def main():
     from app.llm import OpenAICompatLLM
+    load_env()
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--only")

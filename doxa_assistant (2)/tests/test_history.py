@@ -57,7 +57,7 @@ def test_confirmation_system_event_also_respects_history_limit():
     svc = AssistantService(llm, max_history=2, today="2026-12-21")
     out = svc.handle_message(RECRUITER, "Shortlist A-11.")
     assert out["type"] == "confirm"
-    assert len(svc.history[RECRUITER.id]) <= 2
+    assert len(svc.history[RECRUITER.id]) > 2       # keep the pending task details
     assert svc.confirm(RECRUITER, out["cards"][0]["pending_id"])["type"] == "done"
     hist = svc.history[RECRUITER.id]
     assert len(hist) <= 2

@@ -4,10 +4,12 @@
 import argparse
 import os
 
+from app.env import load_env
 from app.llm import OpenAICompatLLM
 from app.models import User
 from app.service import AssistantService
 
+load_env()
 ap = argparse.ArgumentParser()
 ap.add_argument("--user", default="sofia")
 ap.add_argument("--role", default="internal_evaluator",

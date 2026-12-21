@@ -18,3 +18,4 @@ class ToolCall:
 class LLMReply:
     text: str = ""
     tool_calls: list = field(default_factory=list)
+    usage: int = 0

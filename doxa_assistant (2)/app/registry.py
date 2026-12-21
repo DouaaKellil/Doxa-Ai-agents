@@ -219,6 +219,15 @@ REGISTRY = {
     s.name: s
     for s in [
         ToolSpec(
+            name="out_of_scope",
+            description="Use only when the request is not about Doxa recruitment work. Returns a fixed reply and stops the turn.",
+            properties={},
+            required=[],
+            kind="read", risk="internal",
+            roles={"internal_evaluator", "recruiter", "assessor"},
+            fn=lambda b, **a: {"status": "out_of_scope"},
+        ),
+        ToolSpec(
             name="list_interviews",
             description="List interviews, optionally for one assessor. Returns id, candidate, assessor, slot, status.",
             properties={"assessor_id": "Assessor id, for example 'mehdi'. Optional."},

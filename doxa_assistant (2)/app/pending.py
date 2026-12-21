@@ -48,3 +48,8 @@ class PendingStore:
             return False
         p.status = "cancelled"
         return True
+
+    def has_pending(self, user):
+        now = self.clock()
+        return any(p.owner == user.id and p.status == "pending" and now <= p.expires_at
+                   for p in self._items.values())

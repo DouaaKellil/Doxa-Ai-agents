@@ -183,6 +183,55 @@ def _replan_summary(args, plan):
     return " ".join(lines)
 
 
+def _normalize_skills(value):
+    if value is None or isinstance(value, list):
+        return value
+    return [item.strip() for item in str(value).split(",") if item.strip()]
+
+
+def _normalize_draft_args(args):
+    out = dict(args)
+    if "positions" in out and out["positions"] is not None:
+        if isinstance(out["positions"], bool):
+            raise BackendError("bad_positions")
+        try:
+            out["positions"] = int(out["positions"])
+        except (TypeError, ValueError):
+            raise BackendError("bad_positions")
+    for key in ("must_have_skills", "learnable_skills"):
+        if key in out:
+            out[key] = _normalize_skills(out[key])
+    return out
+
+
+def _draft_request_summary(args, plan):
+    rid = args.get("request_id")
+    fields = ", ".join(k for k in args if k != "request_id") or "no field changes"
+    if rid:
+        return f"Update hiring request draft {rid} ({fields})."
+    return f"Create a new hiring request draft ({fields})."
+
+
+def _approve_request_summary(args, plan):
+    reason = str(args.get("reason") or "").strip()
+    suffix = f" Reason: {reason}." if reason else ""
+    return f"Approve hiring request {args['request_id']} (status becomes APPROVED).{suffix}"
+
+
+def _require_non_blank_reason(user, args, backend):
+    if not str(args.get("reason") or "").strip():
+        return "A non-blank reason is required."
+    return None
+
+
+def _opinion_rule(user, args, backend):
+    if not backend.owns_application(args["application_id"], user.id):
+        return "Managers can only give opinions on applications for their own hiring requests."
+    if not str(args.get("opinion") or "").strip():
+        return "Opinion must not be blank."
+    return None
+
+
 @dataclass
 class ToolSpec:
     name: str
@@ -196,8 +245,11 @@ class ToolSpec:
     summary: str = ""           # text of the confirmation card, written by code, not by the LLM
     interview_param: Optional[str] = None   # which arg holds the interview id (for state checks)
     application_param: Optional[str] = None # which arg holds the application id (for state checks)
+    request_param: Optional[str] = None     # which arg holds the hiring request id (state & owner checks)
     allowed_states: Optional[set] = None
-    scope_param: Optional[str] = None       # assessors are forced to their own id here
+    scope_param: Optional[str] = None       # scoped roles are forced to their own id here
+    scope_roles: set = field(default_factory=lambda: {"assessor"})
+    pass_user: bool = False                 # pass authenticated user into write fn at confirmation
     precondition: Optional[Callable] = None
     missing_rule: Optional[Callable] = None # extra required args, computed from the args
     plan_fn: Optional[Callable] = None      # compute a concrete plan at proposal time
@@ -442,6 +494,136 @@ REGISTRY = {
             summary_fn=_replan_summary,
             apply_fn=lambda b, a, plan: b.apply_replan(plan, **a),
             missing_rule=_replan_missing,
+        ),
+        ToolSpec(
+            name="get_my_requests",
+            description="List the signed-in manager's own hiring requests. Optionally filter by status.",
+            properties={"status": "Optional status filter: DRAFT, SUBMITTED, APPROVED, DENIED, or NEEDS_INFO."},
+            required=[],
+            kind="read", risk="internal",
+            roles={"manager"},
+            fn=lambda b, user=None, search=None, **a: b.get_my_requests(user.id, **a),
+        ),
+        ToolSpec(
+            name="save_request_draft",
+            description="Create a new hiring request draft or update one of the manager's own DRAFT or NEEDS_INFO requests.",
+            properties={
+                "request_id": "Optional request id to edit, for example 'R-1'. Omit to create a new draft.",
+                "title": "Job title.",
+                "reason": "Why this position is needed.",
+                "positions": "Number of open positions (positive whole number).",
+                "location": "Work location.",
+                "responsibilities": "Main responsibilities of the role.",
+                "must_have_skills": "Required skills (list or comma-separated).",
+                "learnable_skills": "Optional skills that can be learned on the job (list or comma-separated).",
+            },
+            required=[],
+            kind="write", risk="internal",
+            roles={"manager"},
+            fn=lambda b, user=None, **a: b.save_request_draft(user.id, **_normalize_draft_args(a)),
+            request_param="request_id",
+            allowed_states={"DRAFT", "NEEDS_INFO"},
+            pass_user=True,
+            summary_fn=_draft_request_summary,
+        ),
+        ToolSpec(
+            name="submit_request",
+            description="Submit one of the manager's own DRAFT or NEEDS_INFO hiring requests to HR.",
+            properties={"request_id": "Hiring request id, for example 'R-1'."},
+            required=["request_id"],
+            kind="write", risk="internal",
+            roles={"manager"},
+            fn=lambda b, user=None, **a: b.submit_request(a["request_id"], user.id),
+            summary="Submit hiring request {request_id} to HR (status becomes SUBMITTED).",
+            request_param="request_id",
+            allowed_states={"DRAFT", "NEEDS_INFO"},
+            pass_user=True,
+        ),
+        ToolSpec(
+            name="give_candidate_opinion",
+            description="Record an advisory opinion on a SHORTLISTED application belonging to one of the manager's own hiring requests. Never records a final hiring decision.",
+            properties={
+                "application_id": "Shortlisted application id, for example 'A-15'.",
+                "opinion": "Manager's advisory opinion text.",
+            },
+            required=["application_id", "opinion"],
+            kind="write", risk="internal",
+            roles={"manager"},
+            fn=lambda b, user=None, **a: b.give_candidate_opinion(a["application_id"], user.id, a["opinion"]),
+            summary="Record advisory opinion on application {application_id} (does not change hiring decision). Opinion: {opinion}.",
+            application_param="application_id",
+            allowed_states={"SHORTLISTED"},
+            precondition=_opinion_rule,
+            pass_user=True,
+        ),
+        ToolSpec(
+            name="list_requests",
+            description="List hiring requests for HR review. Optionally filter by status.",
+            properties={"status": "Optional status filter: DRAFT, SUBMITTED, APPROVED, DENIED, or NEEDS_INFO."},
+            required=[],
+            kind="read", risk="internal",
+            roles={"hr"},
+            fn=lambda b, user=None, search=None, **a: b.list_requests(**a),
+        ),
+        ToolSpec(
+            name="approve_request",
+            description="Approve a SUBMITTED hiring request (status becomes APPROVED).",
+            properties={
+                "request_id": "Hiring request id, for example 'R-2'.",
+                "reason": "Optional approval note.",
+            },
+            required=["request_id"],
+            kind="write", risk="internal",
+            roles={"hr"},
+            fn=lambda b, user=None, **a: b.approve_request(a["request_id"], user.id, a.get("reason")),
+            request_param="request_id",
+            allowed_states={"SUBMITTED"},
+            pass_user=True,
+            summary_fn=_approve_request_summary,
+        ),
+        ToolSpec(
+            name="ask_clarification",
+            description="Return a SUBMITTED hiring request to the manager for more details (status becomes NEEDS_INFO). Requires HR's own reason.",
+            properties={
+                "request_id": "Hiring request id, for example 'R-2'.",
+                "reason": "HR's own reason describing what needs clarification.",
+            },
+            required=["request_id", "reason"],
+            kind="write", risk="internal",
+            roles={"hr"},
+            fn=lambda b, user=None, **a: b.ask_clarification(a["request_id"], user.id, a["reason"]),
+            summary="Request clarification on hiring request {request_id} (status becomes NEEDS_INFO). Reason: {reason}.",
+            request_param="request_id",
+            allowed_states={"SUBMITTED"},
+            precondition=_require_non_blank_reason,
+            pass_user=True,
+        ),
+        ToolSpec(
+            name="deny_request",
+            description="Deny a SUBMITTED hiring request (status becomes DENIED). Requires HR's own reason.",
+            properties={
+                "request_id": "Hiring request id, for example 'R-2'.",
+                "reason": "HR's own reason for denying the request.",
+            },
+            required=["request_id", "reason"],
+            kind="write", risk="internal",
+            roles={"hr"},
+            fn=lambda b, user=None, **a: b.deny_request(a["request_id"], user.id, a["reason"]),
+            summary="Deny hiring request {request_id} (status becomes DENIED). Reason: {reason}.",
+            request_param="request_id",
+            allowed_states={"SUBMITTED"},
+            precondition=_require_non_blank_reason,
+            pass_user=True,
+        ),
+        ToolSpec(
+            name="get_request_history",
+            description="Read the transition history of one hiring request.",
+            properties={"request_id": "Hiring request id, for example 'R-2'."},
+            required=["request_id"],
+            kind="read", risk="internal",
+            roles={"hr"},
+            fn=lambda b, user=None, search=None, **a: b.get_request_history(**a),
+            request_param="request_id",
         ),
     ]
 }

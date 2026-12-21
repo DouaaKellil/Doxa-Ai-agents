@@ -501,6 +501,8 @@ class AssistantService:
         try:
             if spec.apply_fn:
                 result = spec.apply_fn(self.backend, d.args, action.plan)
+            elif spec.pass_user:
+                result = spec.fn(self.backend, user=user, **d.args)
             else:
                 result = spec.fn(self.backend, **d.args)
         except BackendError as e:

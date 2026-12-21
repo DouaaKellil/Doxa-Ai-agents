@@ -8,7 +8,7 @@ from .mock_backend import NotFound
 @dataclass
 class Decision:
     ok: bool
-    code: str = "ok"      # ok | unknown_tool | role | bad_args | scope | missing | unknown_interview | state | precondition
+    code: str = "ok"      # ok | unknown_tool | role | bad_args | scope | missing | unknown_interview | unknown_application | unknown_request | state | precondition
     reason: str = ""
     args: Optional[dict] = None
     missing: list = field(default_factory=list)
@@ -25,10 +25,10 @@ def check(user, spec, args, backend):
     if extra:
         return Decision(False, "bad_args", f"Unexpected parameters: {sorted(extra)}")
 
-    if spec.scope_param and user.role == "assessor":     # L-03: own data only
+    if spec.scope_param and user.role in spec.scope_roles:  # own data only
         args.setdefault(spec.scope_param, user.id)
         if args[spec.scope_param] != user.id:
-            return Decision(False, "scope", "Assessors can only see their own interviews.")
+            return Decision(False, "scope", f"Role '{user.role}' can only access its own records.")
 
     missing = [r for r in spec.required if not args.get(r)]
     if spec.missing_rule:
@@ -53,6 +53,16 @@ def check(user, spec, args, backend):
             return Decision(False, "unknown_application", "That application does not exist.")
         if spec.allowed_states and status not in spec.allowed_states:
             return Decision(False, "state", f"Not allowed while the application is {status}.")
+
+    if spec.request_param and args.get(spec.request_param):
+        try:
+            req = backend.get_request(args[spec.request_param])
+        except NotFound:
+            return Decision(False, "unknown_request", "That hiring request does not exist.")
+        if user.role == "manager" and req["manager_id"] != user.id:
+            return Decision(False, "scope", "Managers can only access their own hiring requests.")
+        if spec.allowed_states and req["status"] not in spec.allowed_states:
+            return Decision(False, "state", f"Not allowed while the hiring request is {req['status']}.")
 
     if spec.precondition:
         msg = spec.precondition(user, args, backend)

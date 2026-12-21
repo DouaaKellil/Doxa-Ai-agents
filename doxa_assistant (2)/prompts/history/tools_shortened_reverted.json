@@ -1,0 +1,216 @@
+{
+  "label": "reverted shortened descriptions (from shorten_descriptions.diff)",
+  "source_commit": "d7e6474",
+  "tools_hash_all": "de383c0b",
+  "tool_count": 14,
+  "tools": {
+    "out_of_scope": {
+      "description": "Call ONLY when the message is clearly unrelated to Doxa recruitment work (weather, jokes, general coding, personal chat). Never for recruitment requests, incomplete or unclear recruitment requests, or answers to the assistant's questions. Returns a fixed reply and stops the turn.",
+      "properties": {},
+      "required": [],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator",
+        "recruiter"
+      ]
+    },
+    "list_interviews": {
+      "description": "List interviews, optionally for one assessor. Returns id, candidate, assessor, slot, status.",
+      "properties": {
+        "assessor_id": "Assessor id, e.g. 'mehdi'. Optional."
+      },
+      "required": [],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator",
+        "recruiter"
+      ]
+    },
+    "get_scores": {
+      "description": "Get submitted evaluation scores for one interview.",
+      "properties": {
+        "interview_id": "Interview id, e.g. 'I-4'."
+      },
+      "required": [
+        "interview_id"
+      ],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator"
+      ]
+    },
+    "get_interview_questions": {
+      "description": "Get the interview questions for one interview's assigned skills. Assessors read only their own.",
+      "properties": {
+        "interview_id": "Interview id, e.g. 'I-5'."
+      },
+      "required": [
+        "interview_id"
+      ],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator"
+      ]
+    },
+    "search_documents": {
+      "description": "Search candidate CVs by skill or experience. Returns compact suggestions with a short quote and page number, only for CVs the user may access. Never full CV text; never rejects a candidate.",
+      "properties": {
+        "query": "What to look for in the CVs, e.g. 'kubernetes experience'."
+      },
+      "required": [
+        "query"
+      ],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator",
+        "recruiter"
+      ]
+    },
+    "save_draft": {
+      "description": "Save a draft evaluation for one assigned interview. Score optional; give a score or notes.",
+      "properties": {
+        "interview_id": "Interview id, e.g. 'I-1'.",
+        "assessor_id": "Filled by the system; never set it yourself.",
+        "score": "Optional whole number 1-5.",
+        "notes": "Optional notes."
+      },
+      "required": [
+        "interview_id"
+      ],
+      "kind": "write",
+      "roles": [
+        "assessor"
+      ]
+    },
+    "submit_evaluation": {
+      "description": "Submit the final evaluation for one assigned interview. Score required, cannot be changed later.",
+      "properties": {
+        "interview_id": "Interview id, e.g. 'I-1'.",
+        "assessor_id": "Filled by the system; never set it yourself.",
+        "score": "Whole number 1-5.",
+        "notes": "Optional notes."
+      },
+      "required": [
+        "interview_id",
+        "score"
+      ],
+      "kind": "write",
+      "roles": [
+        "assessor"
+      ]
+    },
+    "withdraw": {
+      "description": "Withdraw from one assigned interview with a reason; it becomes NEEDS_RESCHEDULE.",
+      "properties": {
+        "interview_id": "Interview id, e.g. 'I-1'.",
+        "assessor_id": "Filled by the system; never set it yourself.",
+        "reason": "Why you withdraw."
+      },
+      "required": [
+        "interview_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "assessor"
+      ]
+    },
+    "update_availability": {
+      "description": "Block an unavailable time range for this assessor. Overlapping booked interviews are marked NEEDS_RESCHEDULE after confirmation.",
+      "properties": {
+        "assessor_id": "Filled by the system; never set it yourself.",
+        "unavailable_from": "ISO start, e.g. 2026-12-22T13:00.",
+        "unavailable_until": "ISO end, e.g. 2026-12-22T16:00."
+      },
+      "required": [
+        "unavailable_from",
+        "unavailable_until"
+      ],
+      "kind": "write",
+      "roles": [
+        "assessor"
+      ]
+    },
+    "reassign_interview": {
+      "description": "Give one interview to another assessor.",
+      "properties": {
+        "interview_id": "Interview id, e.g. 'I-1'.",
+        "new_assessor_id": "Id of the assessor who takes over.",
+        "reason": "Why the change is needed."
+      },
+      "required": [
+        "interview_id",
+        "new_assessor_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "internal_evaluator"
+      ]
+    },
+    "reschedule_interview": {
+      "description": "Move one interview to a new time. The candidate is notified by email.",
+      "properties": {
+        "interview_id": "Interview id, e.g. 'I-1'.",
+        "new_slot": "New ISO date-time, e.g. 2026-12-22T16:00.",
+        "reason": "Why the change is needed."
+      },
+      "required": [
+        "interview_id",
+        "new_slot",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "internal_evaluator"
+      ]
+    },
+    "shortlist_application": {
+      "description": "Shortlist one application for the job. Rejected or already shortlisted applications cannot be shortlisted.",
+      "properties": {
+        "application_id": "Application id, e.g. 'A-11'.",
+        "reason": "Why this application is shortlisted."
+      },
+      "required": [
+        "application_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "recruiter"
+      ]
+    },
+    "schedule_shortlisted_candidates": {
+      "description": "Schedule all shortlisted candidates waiting for an interview. Checks job skills, qualified assessors and availability, then proposes every invitation in one plan for a single approval. After approval: creates the interviews and gives each assessor questions for the required skills.",
+      "properties": {},
+      "required": [],
+      "kind": "write",
+      "roles": [
+        "internal_evaluator"
+      ]
+    },
+    "replan_evaluator_interviews": {
+      "description": "Replan an absent evaluator's interviews inside their unavailability window (from inclusive, until exclusive). First tries another qualified evaluator at the same time; changes the candidate's time only if none is available. withdrawn=true replans all upcoming interviews of an evaluator who withdrew completely. If the window is unclear, ask the user first.",
+      "properties": {
+        "evaluator_id": "Id of the absent evaluator, e.g. 'mehdi'.",
+        "reason": "Why the change is needed.",
+        "unavailable_from": "ISO start, e.g. 2026-12-22T14:00. Not needed if withdrawn=true.",
+        "unavailable_until": "ISO end (exclusive), e.g. 2026-12-22T16:00. Not needed if withdrawn=true.",
+        "withdrawn": "Set 'true' only if the evaluator withdrew completely. Optional."
+      },
+      "required": [
+        "evaluator_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "internal_evaluator"
+      ]
+    }
+  }
+}

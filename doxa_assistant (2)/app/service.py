@@ -1,4 +1,5 @@
 """The runner. Read this file after policy.py and registry.py."""
+import hashlib
 import json
 import math
 import time
@@ -77,6 +78,12 @@ def token_breakdown(system_text, tools, hist, reply):
     }
     parts["total"] = sum(parts.values())
     return parts
+
+
+def _tools_hash(tools):
+    """Short stable hash of the tool schemas offered on a model request."""
+    canonical = json.dumps(tools, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:8]
 
 
 class AssistantService:
@@ -399,7 +406,7 @@ class AssistantService:
         tools = [s.schema() for s in tools_for(user.role)]
         for step in range(self.max_steps):
             version = active_version(user.role)
-            self.audit.log("model_request", user, None, None, version)
+            self.audit.log("model_request", user, None, {"tools_hash": _tools_hash(tools)}, version)
             sys_text = system_prompt(user, self._current_day())
             tool_choice = "required" if step == 0 and tools else None
             try:

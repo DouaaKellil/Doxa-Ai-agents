@@ -1,0 +1,341 @@
+{
+  "label": "f9f3692 baseline",
+  "source_commit": "f9f3692",
+  "tools_hash_all": "3569fff0",
+  "tool_count": 23,
+  "tools": {
+    "out_of_scope": {
+      "description": "Call this ONLY when the user's message is clearly unrelated to Doxa recruitment work (for example weather, jokes, general coding, or personal chat). Do not call it for recruitment work requests, incomplete or unclear recruitment requests, or answers to the assistant's questions about a recruitment task. It returns a fixed reply and stops the turn.",
+      "properties": {},
+      "required": [],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator",
+        "recruiter"
+      ]
+    },
+    "list_interviews": {
+      "description": "List interviews, optionally for one assessor. Returns id, candidate, assessor, slot, status.",
+      "properties": {
+        "assessor_id": "Assessor id, for example 'mehdi'. Optional."
+      },
+      "required": [],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator",
+        "recruiter"
+      ]
+    },
+    "get_scores": {
+      "description": "Get submitted evaluation scores for one interview.",
+      "properties": {
+        "interview_id": "Interview id, for example 'I-4'."
+      },
+      "required": [
+        "interview_id"
+      ],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator"
+      ]
+    },
+    "get_interview_questions": {
+      "description": "Get the interview questions for one interview's assigned skills. Assessors can only read their own interview questions.",
+      "properties": {
+        "interview_id": "Interview id, for example 'I-5'."
+      },
+      "required": [
+        "interview_id"
+      ],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator"
+      ]
+    },
+    "search_documents": {
+      "description": "Search candidate CVs by skill or experience. Returns compact suggestions with a short quote and page number, only for CVs the user may access. Never returns full CV text and never rejects a candidate.",
+      "properties": {
+        "query": "What to look for in the CVs, for example 'kubernetes experience'."
+      },
+      "required": [
+        "query"
+      ],
+      "kind": "read",
+      "roles": [
+        "assessor",
+        "internal_evaluator",
+        "recruiter"
+      ]
+    },
+    "save_draft": {
+      "description": "Save a draft evaluation for one assigned interview. Score is optional; at least a score or notes is needed.",
+      "properties": {
+        "interview_id": "Interview id, for example 'I-1'.",
+        "assessor_id": "Filled by the system; assessors act only as themselves.",
+        "score": "Optional whole number 1 to 5 given by the assessor.",
+        "notes": "Optional notes from the assessor."
+      },
+      "required": [
+        "interview_id"
+      ],
+      "kind": "write",
+      "roles": [
+        "assessor"
+      ]
+    },
+    "submit_evaluation": {
+      "description": "Submit the final evaluation score and notes for one assigned interview. Score is required and cannot be changed later.",
+      "properties": {
+        "interview_id": "Interview id, for example 'I-1'.",
+        "assessor_id": "Filled by the system; assessors act only as themselves.",
+        "score": "Whole number 1 to 5 given by the assessor.",
+        "notes": "Optional notes from the assessor."
+      },
+      "required": [
+        "interview_id",
+        "score"
+      ],
+      "kind": "write",
+      "roles": [
+        "assessor"
+      ]
+    },
+    "withdraw": {
+      "description": "Withdraw this assessor from one interview with a reason. The interview becomes NEEDS_RESCHEDULE.",
+      "properties": {
+        "interview_id": "Interview id, for example 'I-1'.",
+        "assessor_id": "Filled by the system; assessors act only as themselves.",
+        "reason": "Why the assessor withdraws from this interview."
+      },
+      "required": [
+        "interview_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "assessor"
+      ]
+    },
+    "update_availability": {
+      "description": "Block an unavailable time range for this assessor. Booked interviews inside the range are listed and marked NEEDS_RESCHEDULE after confirmation.",
+      "properties": {
+        "assessor_id": "Filled by the system; assessors act only as themselves.",
+        "unavailable_from": "Start of the unavailable window in ISO format, for example 2026-12-22T13:00.",
+        "unavailable_until": "End of the unavailable window in ISO format, for example 2026-12-22T16:00."
+      },
+      "required": [
+        "unavailable_from",
+        "unavailable_until"
+      ],
+      "kind": "write",
+      "roles": [
+        "assessor"
+      ]
+    },
+    "reassign_interview": {
+      "description": "Give one interview to another assessor.",
+      "properties": {
+        "interview_id": "Interview id, for example 'I-1'.",
+        "new_assessor_id": "Id of the assessor who takes over.",
+        "reason": "Why the change is needed."
+      },
+      "required": [
+        "interview_id",
+        "new_assessor_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "internal_evaluator"
+      ]
+    },
+    "reschedule_interview": {
+      "description": "Move one interview to a new time. The candidate is notified by email.",
+      "properties": {
+        "interview_id": "Interview id, for example 'I-1'.",
+        "new_slot": "New date and time in ISO format, for example 2026-12-22T16:00.",
+        "reason": "Why the change is needed."
+      },
+      "required": [
+        "interview_id",
+        "new_slot",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "internal_evaluator"
+      ]
+    },
+    "shortlist_application": {
+      "description": "Shortlist one application for the job. Rejected or already shortlisted applications cannot be shortlisted.",
+      "properties": {
+        "application_id": "Application id, for example 'A-11'.",
+        "reason": "Why this application is shortlisted."
+      },
+      "required": [
+        "application_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "recruiter"
+      ]
+    },
+    "schedule_shortlisted_candidates": {
+      "description": "Schedule all shortlisted candidates waiting for an interview. Checks job skills, qualified assessors and availability, then proposes every invitation in one plan for a single approval. After approval, creates the interviews and gives each assigned assessor questions for the required skills.",
+      "properties": {},
+      "required": [],
+      "kind": "write",
+      "roles": [
+        "internal_evaluator"
+      ]
+    },
+    "replan_evaluator_interviews": {
+      "description": "Replan the interviews of an absent evaluator inside their unavailability window (from inclusive to until exclusive). First tries another qualified evaluator at the same time; changes the candidate's time only if none is available. Set withdrawn=true to replan all upcoming interviews of an evaluator who withdrew completely. If the window is unclear, ask the user before calling this tool.",
+      "properties": {
+        "evaluator_id": "Id of the absent evaluator, for example 'mehdi'.",
+        "reason": "Why the change is needed.",
+        "unavailable_from": "Start of the unavailability window in ISO format, for example 2026-12-22T14:00. Not needed if withdrawn=true.",
+        "unavailable_until": "End of the unavailability window in ISO format (exclusive), for example 2026-12-22T16:00. Not needed if withdrawn=true.",
+        "withdrawn": "Set to 'true' only if the evaluator withdrew completely. Optional."
+      },
+      "required": [
+        "evaluator_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "internal_evaluator"
+      ]
+    },
+    "get_my_requests": {
+      "description": "List the signed-in manager's own hiring requests. Optionally filter by status.",
+      "properties": {
+        "status": "Optional status filter: DRAFT, SUBMITTED, APPROVED, DENIED, or NEEDS_INFO."
+      },
+      "required": [],
+      "kind": "read",
+      "roles": [
+        "manager"
+      ]
+    },
+    "save_request_draft": {
+      "description": "Create a new hiring request draft or update one of the manager's own DRAFT or NEEDS_INFO requests.",
+      "properties": {
+        "request_id": "Optional request id to edit, for example 'R-1'. Omit to create a new draft.",
+        "title": "Job title.",
+        "reason": "Why this position is needed.",
+        "positions": "Number of open positions (positive whole number).",
+        "location": "Work location.",
+        "responsibilities": "Main responsibilities of the role.",
+        "must_have_skills": "Required skills (list or comma-separated).",
+        "learnable_skills": "Optional skills that can be learned on the job (list or comma-separated)."
+      },
+      "required": [],
+      "kind": "write",
+      "roles": [
+        "manager"
+      ]
+    },
+    "submit_request": {
+      "description": "Submit one of the manager's own DRAFT or NEEDS_INFO hiring requests to HR.",
+      "properties": {
+        "request_id": "Hiring request id, for example 'R-1'."
+      },
+      "required": [
+        "request_id"
+      ],
+      "kind": "write",
+      "roles": [
+        "manager"
+      ]
+    },
+    "give_candidate_opinion": {
+      "description": "Record an advisory opinion on a SHORTLISTED application belonging to one of the manager's own hiring requests. Never records a final hiring decision.",
+      "properties": {
+        "application_id": "Shortlisted application id, for example 'A-15'.",
+        "opinion": "Manager's advisory opinion text."
+      },
+      "required": [
+        "application_id",
+        "opinion"
+      ],
+      "kind": "write",
+      "roles": [
+        "manager"
+      ]
+    },
+    "list_requests": {
+      "description": "List hiring requests for HR review. Optionally filter by status.",
+      "properties": {
+        "status": "Optional status filter: DRAFT, SUBMITTED, APPROVED, DENIED, or NEEDS_INFO."
+      },
+      "required": [],
+      "kind": "read",
+      "roles": [
+        "hr"
+      ]
+    },
+    "approve_request": {
+      "description": "Approve a SUBMITTED hiring request (status becomes APPROVED).",
+      "properties": {
+        "request_id": "Hiring request id, for example 'R-2'.",
+        "reason": "Optional approval note."
+      },
+      "required": [
+        "request_id"
+      ],
+      "kind": "write",
+      "roles": [
+        "hr"
+      ]
+    },
+    "ask_clarification": {
+      "description": "Return a SUBMITTED hiring request to the manager for more details (status becomes NEEDS_INFO). Requires HR's own reason.",
+      "properties": {
+        "request_id": "Hiring request id, for example 'R-2'.",
+        "reason": "HR's own reason describing what needs clarification."
+      },
+      "required": [
+        "request_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "hr"
+      ]
+    },
+    "deny_request": {
+      "description": "Deny a SUBMITTED hiring request (status becomes DENIED). Requires HR's own reason.",
+      "properties": {
+        "request_id": "Hiring request id, for example 'R-2'.",
+        "reason": "HR's own reason for denying the request."
+      },
+      "required": [
+        "request_id",
+        "reason"
+      ],
+      "kind": "write",
+      "roles": [
+        "hr"
+      ]
+    },
+    "get_request_history": {
+      "description": "Read the transition history of one hiring request.",
+      "properties": {
+        "request_id": "Hiring request id, for example 'R-2'."
+      },
+      "required": [
+        "request_id"
+      ],
+      "kind": "read",
+      "roles": [
+        "hr"
+      ]
+    }
+  }
+}

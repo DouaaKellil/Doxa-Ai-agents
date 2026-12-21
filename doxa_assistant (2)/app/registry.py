@@ -220,7 +220,13 @@ REGISTRY = {
     for s in [
         ToolSpec(
             name="out_of_scope",
-            description="Use only when the request is not about Doxa recruitment work. Returns a fixed reply and stops the turn.",
+            description=(
+                "Call this ONLY when the user's message is clearly unrelated to Doxa recruitment work "
+                "(for example weather, jokes, general coding, or personal chat). Do not call it for "
+                "recruitment work requests, incomplete or unclear recruitment requests, or answers "
+                "to the assistant's questions about a recruitment task. It returns a fixed reply and "
+                "stops the turn."
+            ),
             properties={},
             required=[],
             kind="read", risk="internal",

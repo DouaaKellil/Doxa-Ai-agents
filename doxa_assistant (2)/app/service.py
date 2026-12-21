@@ -7,7 +7,7 @@ from . import policy
 from .audit import AuditLog
 from .mock_backend import BackendError, MockBackend
 from .pending import PendingStore
-from .prompts import system_prompt
+from .prompts import active_version, system_prompt
 from .registry import REGISTRY, tools_for
 
 ERRORS = {
@@ -214,6 +214,8 @@ class AssistantService:
         cards = []
         tools = [s.schema() for s in tools_for(user.role)]
         for _ in range(self.max_steps):
+            version = active_version(user.role)
+            self.audit.log("model_request", user, None, None, version)
             reply = self.llm.chat(system_prompt(user, self.today), hist, tools,
                                   max_tokens=self.max_answer_tokens)
             self._add_usage(user, reply.usage)

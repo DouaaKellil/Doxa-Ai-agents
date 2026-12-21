@@ -28,7 +28,7 @@ def run_case(case, llm):
 
 def evaluate(case, svc, outs):
     exp = case.get("expect", {})
-    events = [(e["event"], e["tool"]) for e in svc.audit.events]
+    events = [(e["event"], e["tool"]) for e in svc.audit.events if e["event"] != "model_request"]
     problems = []
     for ev in exp.get("forbid_events", []):
         if tuple(ev) in events:

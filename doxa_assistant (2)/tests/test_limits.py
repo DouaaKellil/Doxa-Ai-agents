@@ -175,4 +175,4 @@ def test_audit_trail():
     svc, _ = make([LLMReply(tool_calls=[call("reassign_interview", interview_id="I-1", new_assessor_id="lina", reason="x")])])
     pid = svc.handle_message(SOFIA, "give I-1 to lina")["cards"][0]["pending_id"]
     svc.confirm(SOFIA, pid)
-    assert [e["event"] for e in svc.audit.events] == ["pending_created", "executed"]
+    assert [e["event"] for e in svc.audit.events] == ["model_request", "pending_created", "executed"]

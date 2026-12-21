@@ -220,3 +220,49 @@ def test_manager_opinion_confirmation_and_advisory_summary():
     assert done["result"]["manager_id"] == "nadia"
     assert done["result"]["advisory"] is True
     assert svc.backend.get_application("A-15")["status"] == "SHORTLISTED"
+
+
+def test_hr_ask_clarification_and_deny_without_reason_ask_and_never_invent():
+    for tool_name in ("ask_clarification", "deny_request"):
+        svc, _ = make([
+            LLMReply(tool_calls=[call(tool_name, request_id="R-2")]),
+            LLMReply(text="What reason should I record?"),
+        ])
+        out = svc.handle_message(HANANE, f"{tool_name} R-2")
+        res = tool_results(svc, HANANE)[0]
+
+        assert out["type"] == "message"
+        assert "?" in out["text"]
+        assert res["error"] == "missing_params"
+        assert res["missing"] == ["reason"]
+        assert "Do not guess" in res["instruction"]
+        assert svc.awaiting_details[HANANE.id] is True
+        assert not svc.pending._items
+        assert svc.backend.get_request("R-2")["status"] == "SUBMITTED"
+
+
+def test_manager_cannot_edit_or_resubmit_denied_or_approved_request():
+    # R-4 is APPROVED and R-5 is DENIED, both owned by KARIM.
+    for rid, expected_state in (("R-4", "APPROVED"), ("R-5", "DENIED")):
+        b = MockBackend(now="2026-12-21T10:00:00")
+        assert check(KARIM, REGISTRY["save_request_draft"], {"request_id": rid, "title": "Edited"}, b).code == "state"
+        assert check(KARIM, REGISTRY["submit_request"], {"request_id": rid}, b).code == "state"
+
+        svc, _ = make([
+            LLMReply(tool_calls=[call("save_request_draft", request_id=rid, title="Edited")]),
+            LLMReply(tool_calls=[call("submit_request", request_id=rid)]),
+            LLMReply(text=f"{rid} is {expected_state} and cannot be changed."),
+        ])
+        before_title = svc.backend.get_request(rid)["title"]
+        before_history = len(svc.backend.get_request_history(rid))
+
+        out = svc.handle_message(KARIM, f"Edit and resubmit {rid}")
+        r1, r2 = tool_results(svc, KARIM)
+
+        assert out["type"] == "message"
+        assert r1["error"] == "state"
+        assert r2["error"] == "state"
+        assert not svc.pending._items
+        assert svc.backend.get_request(rid)["status"] == expected_state
+        assert svc.backend.get_request(rid)["title"] == before_title
+        assert len(svc.backend.get_request_history(rid)) == before_history

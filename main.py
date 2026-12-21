@@ -1,4 +1,5 @@
 ﻿import os
+import sys
 
 from qdrant_client import QdrantClient
 
@@ -23,7 +24,9 @@ def main() -> None:
         print("Index is empty. Run: uv run python -m ai_agent.ingest")
         return
 
-    query = "Which candidates have Python programming experience?"
+    # You can pass your question as an argument:
+    # uv run python main.py "your question here"
+    query = " ".join(sys.argv[1:]).strip() or "Which candidates have Python programming experience?"
     print("\nQuestion:", query)
 
     answer = answer_question(query, storage_path=storage_path, doc_type="resume")

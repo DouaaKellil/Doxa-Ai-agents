@@ -416,3 +416,43 @@ def test_daily_usage_persists_user_date_tokens_only_and_reloads(tmp_path):
         {"user": "sofia", "date": "2026-12-21", "tokens": 120},
         {"user": "sofia", "date": "2026-12-22", "tokens": 10},
     ]
+
+
+# ------------------------------------------------------- Fix 1: pause guards
+
+class FlakyLLM:
+    """Raises on the first `fail_first` calls, then recovers. For model-error tests."""
+
+    def __init__(self, fail_first=1):
+        self.fail_first = fail_first
+        self.calls = 0
+
+    def chat(self, system, messages, tools, max_tokens=None):
+        self.calls += 1
+        if self.calls <= self.fail_first:
+            raise RuntimeError("model unavailable")
+        return LLMReply(text="recovered")
+
+
+def test_followup_is_blocked_during_a_pause():
+    svc, llm = make([LLMReply(text="must not run")])
+    svc.task_turns[SOFIA.id] = 3                     # reserved follow-up turns...
+    svc.paused_until[SOFIA.id] = svc.clock() + 600   # ...but the user is paused
+    out = svc.handle_message(SOFIA, "tell me more")
+    assert llm.calls == 0                           # pause blocks before the model
+    assert "paused" in out["text"].lower()
+    assert svc.task_turns[SOFIA.id] == 3             # pause must not eat follow-up turns
+
+
+def test_model_error_says_failed_and_retry_is_clean():
+    llm = FlakyLLM(fail_first=1)
+    svc = AssistantService(llm, today="2026-12-21", usage_path=None)
+    out = svc.handle_message(SOFIA, "list interviews")
+    assert out["type"] == "error"
+    assert "try again" in out["text"].lower()        # I1: say it failed
+    # the failed turn left no dangling user message behind
+    assert not [m for m in svc.history.get(SOFIA.id, []) if m["role"] == "user"]
+    # a retry works and the message is recorded exactly once
+    out2 = svc.handle_message(SOFIA, "list interviews")
+    assert out2["text"] == "recovered"
+    assert len([m for m in svc.history[SOFIA.id] if m["role"] == "user"]) == 1

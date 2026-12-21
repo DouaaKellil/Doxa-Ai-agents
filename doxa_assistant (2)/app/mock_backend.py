@@ -45,12 +45,14 @@ class MockBackend:
                 "required_skills": ["architecture"],
                 "interview_type": "Technical interview",
                 "place": "Doxa HQ",
+                "assigned_users": ["ines"],
             },
             "J-2": {
                 "title": "Database Engineer",
                 "required_skills": ["databases"],
                 "interview_type": "Technical interview",
                 "place": "Doxa HQ",
+                "assigned_users": ["ines"],
             },
         }
         self.applications = {
@@ -121,6 +123,36 @@ class MockBackend:
         if application_id not in self.applications:
             raise NotFound(f"unknown_application:{application_id}")
         return self.applications[application_id]
+
+    def accessible_application_ids(self, user_id, role):
+        """Applications this user may access. Decided by code, never by the model.
+
+        B2: a recruiter sees only applications for the recruitments assigned to them.
+        B3: an internal evaluator sees what is needed to organize evaluations.
+        B4/B5: an assessor sees only candidates whose assigned interview is still
+        active - access ends when the interview is cancelled or completed, or when
+        the assessor has withdrawn.
+        """
+        if role == "recruiter":
+            owned = {job_id for job_id, job in self.jobs.items()
+                     if user_id in job.get("assigned_users", [])}
+            return sorted(app_id for app_id, app in self.applications.items()
+                          if app["job"] in owned)
+        if role == "internal_evaluator":
+            return sorted(self.applications)
+        if role == "assessor":
+            assigned = {
+                interview["candidate"]
+                for interview in self.interviews.values()
+                if interview["assessor"] == user_id
+                and user_id not in interview.get("withdrawn_assessors", [])
+                and interview.get("status") not in ("CANCELLED", "COMPLETED")
+            }
+            return sorted(
+                app_id for app_id, app in self.applications.items()
+                if app["candidate"] in assigned
+            )
+        return []
 
     def has_schedulable_shortlist(self):
         return any(

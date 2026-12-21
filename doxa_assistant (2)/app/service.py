@@ -304,11 +304,13 @@ class AssistantService:
         over_budget = self._budget_limit(user)
         over_global = self._global_limit_reached()
         in_progress = self._in_progress(user)
-        if paused or over_budget or over_global:
+        if paused:
+            # A pause is a hard block: reserved follow-up turns must not bypass it.
+            self.audit.log("paused", user)
+            return {"type": "message", "text": self._pause_reply(user)}
+        if over_budget or over_global:
             if not in_progress or not self._allow_followup(user):
-                if paused:
-                    event, reply = "paused", self._pause_reply(user)
-                elif over_budget:
+                if over_budget:
                     event, reply = "budget_refused", self._budget_reply(user)
                 else:
                     event, reply = "global_budget_refused", self._global_budget_reply()
@@ -326,6 +328,8 @@ class AssistantService:
         else:
             self._trim_history(hist)
             self._record_request(user, now)
+        mark = len(hist)                       # where this turn's messages start (rollback point)
+        prev_task_start = self.task_start.get(user.id)
         hist.append({"role": "user", "content": text})
         if not in_progress:
             self.task_start[user.id] = len(hist) - 1
@@ -336,8 +340,18 @@ class AssistantService:
         for _ in range(self.max_steps):
             version = active_version(user.role)
             self.audit.log("model_request", user, None, None, version)
-            reply = self.llm.chat(system_prompt(user, self._current_day()), hist, tools,
-                                  max_tokens=self.max_answer_tokens)
+            try:
+                reply = self.llm.chat(system_prompt(user, self._current_day()), hist, tools,
+                                       max_tokens=self.max_answer_tokens)
+            except Exception as e:             # I1: model error -> say it failed, change nothing, allow retry
+                del hist[mark:]
+                if prev_task_start is None:
+                    self.task_start.pop(user.id, None)
+                else:
+                    self.task_start[user.id] = prev_task_start
+                self.audit.log("model_error", user, None, None, str(e))
+                return {"type": "error", "code": "model_error",
+                        "text": "The model could not be reached. Nothing was changed. Please try again."}
             self._add_usage(user, reply.usage)
             hist.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls})
             if not reply.tool_calls:

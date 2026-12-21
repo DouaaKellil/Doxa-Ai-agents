@@ -8,6 +8,7 @@ from pathlib import Path
 from . import policy
 from .audit import AuditLog
 from .mock_backend import BackendError, MockBackend
+from .models import STAFF_ROLES
 from .pending import PendingStore
 from .prompts import active_version, system_prompt
 from .registry import REGISTRY, tools_for
@@ -20,6 +21,7 @@ ERRORS = {
 }
 
 OUT_OF_SCOPE_REPLY = "I can only help with recruitment tasks. Please use the normal screens for anything else."
+ROLE_DENIED_REPLY = "This assistant is only available to authorized staff roles."
 GREETING_REPLY = "Hello! How can I help with recruitment?"
 THANKS_REPLY = "you are welcome"
 GREETINGS = {"hi", "hello", "hey", "good morning", "good afternoon", "good evening", "bonjour", "salut"}
@@ -334,6 +336,9 @@ class AssistantService:
 
     # ------------------------------------------------------------ chat turn
     def handle_message(self, user, text):
+        if user.role not in STAFF_ROLES:
+            self.audit.log("denied", user, None, None, "role")
+            return {"type": "message", "text": ROLE_DENIED_REPLY}
         text = text or ""
         if len(text) > self.max_message_chars:
             self.audit.log("message_too_long", user, None, None, len(text))

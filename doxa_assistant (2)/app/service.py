@@ -1,7 +1,9 @@
 """The runner. Read this file after policy.py and registry.py."""
 import json
+import math
 import time
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from . import policy
 from .audit import AuditLog
@@ -22,6 +24,7 @@ GREETING_REPLY = "Hello! How can I help with recruitment?"
 THANKS_REPLY = "you are welcome"
 GREETINGS = {"hi", "hello", "hey", "good morning", "good afternoon", "good evening", "bonjour", "salut"}
 THANKS = {"thanks", "thank you", "merci", "merci beaucoup"}
+DEFAULT_USAGE_PATH = Path(__file__).resolve().parent.parent / "usage.jsonl"
 
 
 class AssistantService:
@@ -30,7 +33,10 @@ class AssistantService:
                  daily_token_budget=150_000, warn_ratio=0.8,
                  off_topic_limit=3, pause_seconds=600,
                  max_message_chars=1000, max_answer_tokens=800,
-                 followup_turns=3, budget_reserve_ratio=0.10):
+                 followup_turns=3, budget_reserve_ratio=0.10,
+                 max_requests_per_minute=10, rate_window_seconds=60,
+                 global_daily_token_limit=1_000_000,
+                 usage_path=DEFAULT_USAGE_PATH):
         self.llm = llm
         self.backend = backend or MockBackend()
         self.clock = clock
@@ -38,7 +44,7 @@ class AssistantService:
         self.audit = AuditLog(clock=clock)
         self.max_steps = max_steps               # L-17: cap per turn
         self.max_history = max_history           # keep recent chat messages only
-        self.today = today or date.today().isoformat()
+        self._today = today
         self.history = {}                        # user id -> messages
         self.daily_token_budget = daily_token_budget
         self.warn_ratio = warn_ratio
@@ -48,12 +54,19 @@ class AssistantService:
         self.max_answer_tokens = max_answer_tokens
         self.followup_turns = followup_turns
         self.budget_reserve_ratio = budget_reserve_ratio
+        self.max_requests_per_minute = max_requests_per_minute
+        self.rate_window_seconds = rate_window_seconds
+        self.global_daily_token_limit = global_daily_token_limit
+        self.usage_path = Path(usage_path) if usage_path else None
         self.token_usage = {}                    # user id -> daily usage record
+        self.usage_records = {}                  # (user id, date) -> tokens
+        self.request_times = {}                  # user id -> recent request timestamps
         self.off_topic_strikes = {}              # user id -> consecutive strikes
         self.paused_until = {}                   # user id -> timestamp
         self.task_turns = {}                     # user id -> reserved follow-up turns
         self.awaiting_details = {}               # user id -> bot asked for details
         self.task_start = {}                     # user id -> history index of task start
+        self._load_usage()
 
     def _trim_history(self, hist):
         """Bound conversation growth without leaving orphan tool messages."""
@@ -76,15 +89,73 @@ class AssistantService:
             self.task_start[user.id] = 0
 
     # ---------------------------------------------------------- usage control
+    def _current_day(self):
+        if callable(self._today):
+            return self._today()
+        if self._today:
+            return self._today
+        now = self.clock()
+        if isinstance(now, datetime):
+            return now.date().isoformat()
+        if isinstance(now, date):
+            return now.isoformat()
+        return datetime.fromtimestamp(now).date().isoformat()
+
+    def _load_usage(self):
+        if not self.usage_path or not self.usage_path.exists():
+            return
+        today = self._current_day()
+        try:
+            lines = self.usage_path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                user_id = record["user"]
+                day = record["date"]
+                tokens = max(0, int(record["tokens"]))
+            except (ValueError, TypeError, KeyError):
+                continue
+            self.usage_records[(user_id, day)] = tokens
+            if day == today:
+                self.token_usage[user_id] = {
+                    "day": day, "tokens": tokens, "warned": False, "limit": False,
+                }
+
+    def _save_usage(self):
+        if not self.usage_path:
+            return
+        self.usage_path.parent.mkdir(parents=True, exist_ok=True)
+        lines = [
+            json.dumps({"user": user_id, "date": day, "tokens": tokens}, ensure_ascii=False)
+            for (user_id, day), tokens in sorted(self.usage_records.items())
+        ]
+        self.usage_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
     def _usage(self, user):
+        day = self._current_day()
         e = self.token_usage.get(user.id)
-        if e is None or e["day"] != self.today:
-            e = {"day": self.today, "tokens": 0, "warned": False, "limit": False}
+        if e is None or e["day"] != day:
+            e = {"day": day, "tokens": 0, "warned": False, "limit": False}
             self.token_usage[user.id] = e
         return e
 
     def _add_usage(self, user, tokens):
-        self._usage(user)["tokens"] += max(0, int(tokens or 0))
+        n = max(0, int(tokens or 0))
+        if not n:
+            return
+        e = self._usage(user)
+        e["tokens"] += n
+        self.usage_records[(user.id, e["day"])] = e["tokens"]
+        self._save_usage()
+
+    def _global_usage(self):
+        today = self._current_day()
+        return sum(tokens for (_, day), tokens in self.usage_records.items()
+                   if day == today)
 
     def _budget_limit(self, user):
         return self._usage(user)["tokens"] >= self.daily_token_budget
@@ -92,15 +163,52 @@ class AssistantService:
     def _hard_limit(self, user):
         return self._usage(user)["tokens"] >= self.daily_token_budget * (1 + self.budget_reserve_ratio)
 
+    def _hard_global_limit(self):
+        return self._global_usage() >= self.global_daily_token_limit * (1 + self.budget_reserve_ratio)
+
+    def _global_limit_reached(self):
+        return self._global_usage() >= self.global_daily_token_limit
+
     def _reset_text(self):
         try:
-            return f"{(date.fromisoformat(self.today) + timedelta(days=1)).isoformat()} at 00:00"
+            day = self._current_day()
+            return f"{(date.fromisoformat(day) + timedelta(days=1)).isoformat()} at 00:00"
         except ValueError:
             return "tomorrow at 00:00"
 
     def _budget_reply(self, user):
         return (f"You have reached your daily token budget. It resets on {self._reset_text()}. "
                 "The normal screens still work.")
+
+    def _global_budget_reply(self):
+        return (f"The global daily token limit has been reached. It resets on {self._reset_text()}. "
+                "The normal screens still work.")
+
+    def _recent_requests(self, user, now):
+        times = [t for t in self.request_times.get(user.id, [])
+                 if now - t < self.rate_window_seconds]
+        if times:
+            self.request_times[user.id] = times
+        else:
+            self.request_times.pop(user.id, None)
+        return times
+
+    def _rate_wait(self, user, now):
+        times = self._recent_requests(user, now)
+        if len(times) < self.max_requests_per_minute:
+            return 0
+        if not times:
+            return self.rate_window_seconds
+        return max(1, math.ceil(times[0] + self.rate_window_seconds - now))
+
+    def _record_request(self, user, now):
+        times = self._recent_requests(user, now)
+        times.append(now)
+        self.request_times[user.id] = times
+
+    def _rate_reply(self, wait_seconds):
+        return (f"You have reached the limit of {self.max_requests_per_minute} new requests per minute. "
+                f"It resets in {wait_seconds} seconds. The normal screens still work.")
 
     def _pause_reply(self, user):
         until = datetime.fromtimestamp(self.paused_until.get(user.id, self.clock())).strftime("%H:%M")
@@ -125,7 +233,7 @@ class AssistantService:
                 or self.task_turns.get(user.id, 0) > 0)
 
     def _allow_followup(self, user):
-        if self._hard_limit(user):
+        if self._hard_limit(user) or self._hard_global_limit():
             return False
         left = self.task_turns.get(user.id, 0)
         if left <= 0:
@@ -194,18 +302,30 @@ class AssistantService:
             paused_until = 0
         paused = paused_until > now
         over_budget = self._budget_limit(user)
+        over_global = self._global_limit_reached()
         in_progress = self._in_progress(user)
-        if paused or over_budget:
+        if paused or over_budget or over_global:
             if not in_progress or not self._allow_followup(user):
-                self.audit.log("paused" if paused else "budget_refused", user)
-                return {"type": "message",
-                        "text": self._pause_reply(user) if paused else self._budget_reply(user)}
+                if paused:
+                    event, reply = "paused", self._pause_reply(user)
+                elif over_budget:
+                    event, reply = "budget_refused", self._budget_reply(user)
+                else:
+                    event, reply = "global_budget_refused", self._global_budget_reply()
+                self.audit.log(event, user)
+                return {"type": "message", "text": reply}
+        elif not in_progress:
+            wait = self._rate_wait(user, now)
+            if wait:
+                self.audit.log("rate_refused", user, None, None, wait)
+                return {"type": "message", "text": self._rate_reply(wait)}
 
         hist = self.history.setdefault(user.id, [])
         if in_progress:
             self._trim_task_history(user, hist)
         else:
             self._trim_history(hist)
+            self._record_request(user, now)
         hist.append({"role": "user", "content": text})
         if not in_progress:
             self.task_start[user.id] = len(hist) - 1
@@ -216,7 +336,7 @@ class AssistantService:
         for _ in range(self.max_steps):
             version = active_version(user.role)
             self.audit.log("model_request", user, None, None, version)
-            reply = self.llm.chat(system_prompt(user, self.today), hist, tools,
+            reply = self.llm.chat(system_prompt(user, self._current_day()), hist, tools,
                                   max_tokens=self.max_answer_tokens)
             self._add_usage(user, reply.usage)
             hist.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls})

@@ -1,4 +1,7 @@
 """Usage controls: scope, off-topic pause, budget, length and follow-up reserve."""
+import json
+from datetime import datetime
+
 import pytest
 
 from app.llm import FakeLLM
@@ -16,6 +19,7 @@ def call(name, **args):
 
 def make(script, **kw):
     kw.setdefault("today", "2026-12-21")
+    kw.setdefault("usage_path", None)
     llm = FakeLLM(script)
     return AssistantService(llm, **kw), llm
 
@@ -234,3 +238,181 @@ def test_history_trimming_keeps_the_current_task_details():
     svc.handle_message(SOFIA, "16:00")
     second = svc.history[SOFIA.id]
     assert any(m["role"] == "tool" and "missing" in m["content"] for m in second)
+
+
+def test_rate_limit_blocks_after_ten_new_requests_and_says_reset():
+    t = [1000.0]
+    script = [LLMReply(text=f"reply {i}") for i in range(11)]
+    svc, llm = make(script, clock=lambda: t[0])
+    for i in range(10):
+        out = svc.handle_message(SOFIA, f"work {i}")
+        assert out["text"] == f"reply {i}"
+
+    blocked = svc.handle_message(SOFIA, "work 11")
+    assert llm.calls == 10
+    assert "10 new requests per minute" in blocked["text"]
+    assert "resets in 60 seconds" in blocked["text"]
+    assert "normal screens" in blocked["text"].lower()
+
+    t[0] += 61
+    out = svc.handle_message(SOFIA, "work 12")
+    assert out["text"] == "reply 10"
+    assert llm.calls == 11
+
+
+def test_rate_limit_is_configurable_and_per_user():
+    t = [1000.0]
+    svc, llm = make(
+        [LLMReply(text="one"), LLMReply(text="two"), LLMReply(text="other")],
+        max_requests_per_minute=2,
+        clock=lambda: t[0],
+    )
+    assert svc.handle_message(SOFIA, "a")["text"] == "one"
+    assert svc.handle_message(SOFIA, "b")["text"] == "two"
+    blocked = svc.handle_message(SOFIA, "c")
+    assert "2 new requests per minute" in blocked["text"]
+    assert svc.handle_message(MEHDI, "d")["text"] == "other"
+    assert llm.calls == 3
+
+
+def test_rate_limit_does_not_cut_running_task():
+    svc, llm = make([
+        LLMReply(tool_calls=[call("list_interviews")], usage=1),
+        LLMReply(text="done", usage=1),
+        LLMReply(text="must not run"),
+    ], max_requests_per_minute=1)
+    out = svc.handle_message(SOFIA, "list interviews")
+    assert out["text"] == "done"
+    assert llm.calls == 2
+
+    blocked = svc.handle_message(SOFIA, "again")
+    assert llm.calls == 2
+    assert "new requests per minute" in blocked["text"]
+
+
+def test_in_progress_followups_bypass_rate_limit():
+    svc, llm = make([
+        LLMReply(tool_calls=[call("reschedule_interview", interview_id="I-1", reason="busy")]),
+        LLMReply(text="To which time?"),
+        LLMReply(tool_calls=[call("reschedule_interview", interview_id="I-1",
+                                  new_slot="2026-12-22T16:00", reason="busy")]),
+    ], max_requests_per_minute=1)
+    first = svc.handle_message(SOFIA, "reschedule I-1")
+    assert "To which time?" in first["text"]
+
+    second = svc.handle_message(SOFIA, "16:00")
+    assert second["type"] == "confirm"
+    assert svc.confirm(SOFIA, second["cards"][0]["pending_id"])["type"] == "done"
+
+
+def test_global_daily_limit_defaults_to_one_million_and_is_shared():
+    default_svc, _ = make([])
+    assert default_svc.global_daily_token_limit == 1_000_000
+
+    svc, llm = make([
+        LLMReply(text="sofia ok", usage=150),
+        LLMReply(text="mehdi ok", usage=60),
+        LLMReply(text="must not run"),
+    ], global_daily_token_limit=200)
+    assert svc.handle_message(SOFIA, "a")["text"] == "sofia ok"
+    assert svc.handle_message(MEHDI, "b")["text"] == "mehdi ok"
+
+    blocked = svc.handle_message(INES, "c")
+    assert llm.calls == 2
+    assert "global daily token limit" in blocked["text"].lower()
+    assert "2026-12-22" in blocked["text"]
+    assert "normal screens" in blocked["text"].lower()
+
+
+def test_global_limit_does_not_cut_running_task_and_confirm_cancel_work():
+    svc, llm = make([
+        LLMReply(tool_calls=[call("list_interviews")], usage=150),
+        LLMReply(text="Here is the list", usage=50),
+        LLMReply(text="must not run"),
+    ], global_daily_token_limit=100)
+    out = svc.handle_message(SOFIA, "list interviews")
+    assert llm.calls == 2
+    assert "Here is the list" in out["text"]
+    assert sum(e["tokens"] for e in svc.token_usage.values()) == 200
+
+    blocked = svc.handle_message(SOFIA, "again")
+    assert llm.calls == 2
+    assert "global daily token limit" in blocked["text"].lower()
+
+    svc2, _ = make([
+        LLMReply(tool_calls=[call("shortlist_application", application_id="A-11", reason="x")], usage=150),
+    ], global_daily_token_limit=100, max_requests_per_minute=1)
+    out = svc2.handle_message(INES, "shortlist A-11")
+    assert svc2.confirm(INES, out["cards"][0]["pending_id"])["type"] == "done"
+
+    svc3, _ = make([
+        LLMReply(tool_calls=[call("shortlist_application", application_id="A-13", reason="y")], usage=150),
+    ], global_daily_token_limit=100, max_requests_per_minute=1)
+    out = svc3.handle_message(INES, "shortlist A-13")
+    assert svc3.cancel(INES, out["cards"][0]["pending_id"])["type"] == "cancelled"
+
+
+def test_daily_limits_reset_after_midnight_on_same_service():
+    t = [datetime(2026, 12, 21, 23, 59).timestamp()]
+    svc, llm = make([
+        LLMReply(text="before", usage=150),
+        LLMReply(text="sofia after", usage=10),
+        LLMReply(text="mehdi after", usage=20),
+    ], daily_token_budget=100, global_daily_token_limit=100,
+        clock=lambda: t[0], today=None)
+    assert "before" in svc.handle_message(SOFIA, "before")["text"]
+
+    blocked_global = svc.handle_message(MEHDI, "blocked")
+    assert "global daily token limit" in blocked_global["text"].lower()
+    blocked_user = svc.handle_message(SOFIA, "blocked")
+    assert "daily token budget" in blocked_user["text"].lower()
+
+    t[0] = datetime(2026, 12, 22, 0, 1).timestamp()
+    assert svc.handle_message(SOFIA, "after")["text"] == "sofia after"
+    assert svc.handle_message(MEHDI, "after")["text"] == "mehdi after"
+    assert llm.calls == 3
+    assert svc.token_usage[SOFIA.id]["day"] == "2026-12-22"
+    assert svc._global_usage() == 30
+
+
+def test_daily_usage_persists_user_date_tokens_only_and_reloads(tmp_path):
+    path = tmp_path / "usage.jsonl"
+    svc, _ = make([LLMReply(text="ok", usage=120)], today="2026-12-21", usage_path=path)
+    svc.handle_message(SOFIA, "work")
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert lines == [{"user": "sofia", "date": "2026-12-21", "tokens": 120}]
+    assert set(lines[0]) == {"user", "date", "tokens"}
+
+    svc2, llm2 = make(
+        [LLMReply(text="must not run")],
+        today="2026-12-21",
+        usage_path=path,
+        daily_token_budget=100,
+    )
+    blocked = svc2.handle_message(SOFIA, "next")
+    assert llm2.calls == 0
+    assert svc2.token_usage[SOFIA.id]["tokens"] == 120
+    assert "daily token budget" in blocked["text"].lower()
+
+    svc3, llm3 = make(
+        [LLMReply(text="must not run")],
+        today="2026-12-21",
+        usage_path=path,
+        global_daily_token_limit=100,
+    )
+    blocked_global = svc3.handle_message(MEHDI, "next")
+    assert llm3.calls == 0
+    assert "global daily token limit" in blocked_global["text"].lower()
+
+    svc4, _ = make(
+        [LLMReply(text="new day", usage=10)],
+        today="2026-12-22",
+        usage_path=path,
+        daily_token_budget=100,
+    )
+    assert svc4.handle_message(SOFIA, "next day")["text"] == "new day"
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert records == [
+        {"user": "sofia", "date": "2026-12-21", "tokens": 120},
+        {"user": "sofia", "date": "2026-12-22", "tokens": 10},
+    ]

@@ -19,3 +19,6 @@ qdrant_test/
 *.zip
 *.jsonl
 !**/cases.jsonl
+
+# Cloned external backend (never commit)
+backend/

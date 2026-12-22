@@ -404,7 +404,7 @@ class AssistantService:
         else:
             self.task_start.setdefault(user.id, 0)
         cards = []
-        tools = [s.schema() for s in tools_for(user.role)]
+        tools = [s.schema() for s in tools_for(user.role, self.backend)]
         for step in range(self.max_steps):
             version = active_version(user.role)
             self.audit.log("model_request", user, None, {"tools_hash": _tools_hash(tools)}, version)

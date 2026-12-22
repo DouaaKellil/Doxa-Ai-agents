@@ -255,6 +255,7 @@ class ToolSpec:
     plan_fn: Optional[Callable] = None      # compute a concrete plan at proposal time
     summary_fn: Optional[Callable] = None   # build card text from args and plan
     apply_fn: Optional[Callable] = None     # execute a planned write at confirmation time
+    hybrid_safe: bool = True                # False = hide/disable in hybrid (real-backend) mode
 
     def schema(self):
         return {
@@ -315,6 +316,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="list_interviews",
+            hybrid_safe=False,
             description="List interviews, optionally for one assessor. Returns id, candidate, assessor, slot, status.",
             properties={"assessor_id": "Assessor id, for example 'mehdi'. Optional."},
             required=[],
@@ -325,6 +327,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="get_scores",
+            hybrid_safe=False,
             description="Get submitted evaluation scores for one interview.",
             properties={"interview_id": "Interview id, for example 'I-4'."},
             required=["interview_id"],
@@ -336,6 +339,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="get_interview_questions",
+            hybrid_safe=False,
             description="Get the interview questions for one interview's assigned skills. Assessors can only read their own interview questions.",
             properties={"interview_id": "Interview id, for example 'I-5'."},
             required=["interview_id"],
@@ -347,6 +351,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="search_documents",
+            hybrid_safe=False,
             description=(
                 "Search candidate CVs by skill or experience. Returns compact suggestions with a "
                 "short quote and page number, only for CVs the user may access. Never returns full "
@@ -360,6 +365,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="save_draft",
+            hybrid_safe=False,
             description="Save a draft evaluation for one assigned interview. Score is optional; at least a score or notes is needed.",
             properties={
                 "interview_id": "Interview id, for example 'I-1'.",
@@ -378,6 +384,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="submit_evaluation",
+            hybrid_safe=False,
             description="Submit the final evaluation score and notes for one assigned interview. Score is required and cannot be changed later.",
             properties={
                 "interview_id": "Interview id, for example 'I-1'.",
@@ -396,6 +403,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="withdraw",
+            hybrid_safe=False,
             description="Withdraw this assessor from one interview with a reason. The interview becomes NEEDS_RESCHEDULE.",
             properties={
                 "interview_id": "Interview id, for example 'I-1'.",
@@ -414,6 +422,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="update_availability",
+            hybrid_safe=False,
             description="Block an unavailable time range for this assessor. Booked interviews inside the range are listed and marked NEEDS_RESCHEDULE after confirmation.",
             properties={
                 "assessor_id": "Filled by the system; assessors act only as themselves.",
@@ -432,6 +441,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="reassign_interview",
+            hybrid_safe=False,
             description="Give one interview to another assessor.",
             properties={
                 "interview_id": "Interview id, for example 'I-1'.",
@@ -449,6 +459,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="reschedule_interview",
+            hybrid_safe=False,
             description="Move one interview to a new time. The candidate is notified by email.",
             properties={
                 "interview_id": "Interview id, for example 'I-1'.",
@@ -466,6 +477,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="shortlist_application",
+            hybrid_safe=False,
             description="Shortlist one application for the job. Rejected or already shortlisted applications cannot be shortlisted.",
             properties={
                 "application_id": "Application id, for example 'A-11'.",
@@ -481,6 +493,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="schedule_shortlisted_candidates",
+            hybrid_safe=False,
             description=(
                 "Schedule all shortlisted candidates waiting for an interview. Checks job skills, "
                 "qualified assessors and availability, then proposes every invitation in one plan "
@@ -499,6 +512,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="replan_evaluator_interviews",
+            hybrid_safe=False,
             description=(
                 "Replan the interviews of an absent evaluator inside their unavailability window "
                 "(from inclusive to until exclusive). First tries another qualified evaluator at the "
@@ -568,6 +582,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="give_candidate_opinion",
+            hybrid_safe=False,
             description="Record an advisory opinion on a SHORTLISTED application belonging to one of the manager's own hiring requests. Never records a final hiring decision.",
             properties={
                 "application_id": "Shortlisted application id, for example 'A-15'.",
@@ -652,6 +667,7 @@ REGISTRY = {
         ),
         ToolSpec(
             name="get_request_history",
+            hybrid_safe=False,
             description="Read the transition history of one hiring request.",
             properties={"request_id": "Hiring request id, for example 'R-2'."},
             required=["request_id"],
@@ -664,6 +680,10 @@ REGISTRY = {
 }
 
 
-def tools_for(role):
+def tools_for(role, backend=None):
     """Limit L-02: the model only ever sees the tools of its role."""
-    return [s for s in REGISTRY.values() if role in s.roles]
+    hybrid = bool(getattr(backend, "hybrid", False))
+    return [
+        s for s in REGISTRY.values()
+        if role in s.roles and (not hybrid or s.hybrid_safe)
+    ]

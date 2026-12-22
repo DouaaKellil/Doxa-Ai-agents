@@ -58,3 +58,9 @@ Read-only mapping for `feat/all-roles`. Source of truth: `backend/` (FastAPI, `8
 - request: `request_id`↔`id`, `title`↔`position_title`, `positions`↔`number_of_positions`, `location`(str)↔`locations`(str[]), `reason`↔`reason`(create) / `review_notes`(review), `status` values uppercased in mock (`DRAFT`) vs lowercased enums in backend (`draft`).
 - application: `application_id`↔`id`, mock `SHORTLISTED/NEW/REJECTED`↔backend `shortlist_confirmed/submitted|under_review|screened/not_shortlisted` (+ `shortlist_decision`).
 - identities: mock string ids (`manager_1`, `R-1`, `A-11`) vs backend integer ids.
+
+## Hybrid mode (`DOXA_BACKEND=http`)
+
+- Default remains `mock`. When `DOXA_BACKEND=http` (+ `DOXA_BACKEND_URL`, bearer token per request), the composite backend routes **only** covered request methods and application reads (`/me`, request CRUD/review, application list/get) to the real backend; everything else stays mock.
+- To avoid mixing real IDs with mock-only data, hybrid mode **hides/disables** mock-only tools: `get_request_history` (real request IDs must not hit mock history) and tools whose IDs/data exist only in the mock (interviews/evaluations/availability/scheduling/replan/search/shortlist/opinion). Request tools remain available.
+- `get_request_history` is also blocked at the composite backend in hybrid mode (defense in depth).

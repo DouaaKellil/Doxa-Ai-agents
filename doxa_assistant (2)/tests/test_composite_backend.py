@@ -98,9 +98,14 @@ def test_routes_mock_only_and_history_to_mock():
     real, mock = FakeReal(), FakeMock()
     b = CompositeBackend(real=real, mock=mock)
 
-    assert b.get_request_history("R-2") == ["mock-history"]
+    # get_request_history is blocked in hybrid mode (real request ids must not reach mock)
+    import pytest
+    from app.mock_backend import BackendError
+    with pytest.raises(BackendError):
+        b.get_request_history("R-2")
     assert b.list_interviews() == ["mock-interviews"]
     assert b.has_schedulable_shortlist() is False
     assert b.only_mock() == "mock"
 
     assert real.calls == []
+    assert ("get_request_history", "R-2") not in mock.calls

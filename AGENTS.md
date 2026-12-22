@@ -50,3 +50,11 @@ Keep mocks behind the same interfaces. Propose the API contract before connectin
 ## Working rules
 Work one task at a time. Explain your plan before large changes, run tests after each task,
 use fake data only, and never put API keys in the code.
+
+## Safety rules (added)
+- Never commit or push without my OK.
+- Never run git reset, stash, restore, clean or checkout -- on my files.
+- Run git branch --show-current before reporting or committing; do not rely on memory.
+- Never open or print .env or API keys.
+- Do not call the real model without my OK.
+- Never edit main or released prompt files.

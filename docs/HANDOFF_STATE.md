@@ -77,7 +77,15 @@ My part is the chatbot. RAG belongs to my partner, backend and frontend to other
 12. Optional innovation: the specs need at least one scenario (dropout rescue is covered). Candidates: Requirement
     Simulator (needs per-CV facts from my partner), criteria version guard.
 
-## 7. Risks
+## 7. Recent local progress (Windows, 2026-12-23)
+- RAG wiring pushed on `feat/all-roles` (`2cf61bf`): `DOXA_RAG=on` wires CV search adapter (`app/cv_search.py`) to existing `ai_agent.retriever.search_cv` via `search_fn`; demo RAG applications `A-CV-0001..A-CV-0400` are added in mock only when `DOXA_RAG=on`; retriever errors return `search_unavailable`; no index rebuild, no changes to `src/ai_agent/*`.
+- Step 1b backend/API alignment (this step, local/uncommitted at time of writing): compared `docs/BACKEND_CONTRACT.md` and `docs/CHAT_API.md` with local backend snapshot `C:\Users\PC\Desktop\backend\DOXA` (`45896e3`). Added a contract note only (no endpoint removals) because some contract endpoints were not found in that local snapshot and must be confirmed against authoritative backend.
+- Chat API now builds real LLM on normal server start from env (`LLM_API_KEY`, `LLM_MODEL`, optional `LLM_BASE_URL`) when `create_app()` is not given an injected `llm`/`service_factory`. If missing, `/chat` returns clear `503` "Model is not configured..." (no crash). Tests inject FakeLLM/fake services and do not load `.env` / do not build real models.
+- Safe HTTP error mapping added in chat API: backend/confirmation errors map to safe 401/403/404/409/410/422/423/502 details; no tokens/raw backend responses exposed. Expired confirm and cancel both return `410`.
+- Hybrid draft preflight: for `save_request_draft` in hybrid mode, required backend fields (`title`, `reason`, `positions`, `location`, `responsibilities` >= 100 chars) are checked before creating a confirmation card; missing/too-short asks user (no card, no padding/invention). Draft updates validate only changed fields.
+- Added `scripts/smoke_hybrid.py` (manual, FakeLLM only, localhost-only URL guard, tokens from env vars never printed, PASS only after read-back). Not run.
+
+## 8. Risks
 - The API key was shared in chat and should be replaced. Keep it only in .env.
 - The GitHub repository looked public: make it private. CV data is sensitive and stays out of git and outside the project folder.
 - Token budget is limited: use FakeLLM for most tests, 1 run per case while developing, 3 runs for final comparisons.

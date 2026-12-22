@@ -2,6 +2,8 @@
 
 Read-only mapping for `feat/all-roles`. Source of truth: `backend/` (FastAPI, `85f75a8`) and `doxa_assistant (2)/app/registry.py` + `mock_backend.py`. **No endpoints invented.**
 
+> Note (local verification): endpoint presence was checked against local snapshot `C:\Users\PC\Desktop\backend\DOXA` (commit `45896e3`). Some endpoints listed below were **not found in local snapshot 45896e3, to be confirmed** against the authoritative backend branch/commit. Do not remove endpoints from this contract based on that snapshot alone.
+
 ## Conventions
 - Backend auth: `POST /api/auth/login` (OAuth2 form `username`=email, `password`) → `{access_token, token_type, expires_in}`; `GET /api/auth/me` (Bearer) → `{id, full_name, email, department, is_active, roles[], created_at}`; `POST /api/auth/logout-all` (Bearer) → 204. JWT carries `sub` + `token_version` (roles NOT in token; roles come from DB / `/me`).
 - Role names match backend: `manager, hr, recruiter, internal_evaluator, assessor`.

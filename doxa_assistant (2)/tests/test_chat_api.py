@@ -36,6 +36,8 @@ class FakeService:
     def cancel(self, user, pending_id):
         if pending_id == "expired":
             return {"type": "error", "code": "expired", "text": "That action expired. Please ask again."}
+        if pending_id == "missing":
+            return {"type": "error", "code": "not_found", "text": "That action was not found."}
         return {"type": "cancelled", "cancelled": pending_id}
 
 
@@ -99,5 +101,13 @@ def test_expired_confirmation_returns_clear_error():
     # establish session
     client.post("/chat", json={"message": "hi", "role": "manager"}, headers=auth())
     r = client.post("/confirm", json={"pending_id": "expired"}, headers=auth())
+    assert r.status_code == 410
+    assert "expired" in r.json()["detail"].lower()
+
+
+def test_expired_cancel_returns_clear_error():
+    client, _, _ = make_client()
+    client.post("/chat", json={"message": "hi", "role": "manager"}, headers=auth())
+    r = client.post("/cancel", json={"pending_id": "expired"}, headers=auth())
     assert r.status_code == 410
     assert "expired" in r.json()["detail"].lower()

@@ -11,6 +11,9 @@ import os
 
 from .access import AccessDenied, authorize_chat_role
 from .backend_factory import build_backend
+from .env import load_env
+from .http_backend import HttpBackendError
+from .llm import LangChainLLM
 from .mock_backend import BackendError
 from .models import User
 from .service import AssistantService
@@ -21,6 +24,51 @@ def _default_search_fn():
         return None
     from .cv_search import search_cv_documents
     return search_cv_documents
+
+
+def build_llm_from_env(source=None):
+    source = source or os.environ
+    api_key = (source.get("LLM_API_KEY") or "").strip()
+    model = (source.get("LLM_MODEL") or "").strip()
+    if not api_key or not model:
+        return None
+    base_url = (source.get("LLM_BASE_URL") or "").strip() or None
+    return LangChainLLM(model, base_url, api_key)
+
+
+_SAFE_ERROR_DETAILS = {
+    400: "Bad request.",
+    401: "Invalid or expired token.",
+    403: "Access denied.",
+    404: "Not found.",
+    409: "Conflict.",
+    410: "That action expired. Please ask again.",
+    422: "Invalid request.",
+    423: "Locked.",
+}
+
+
+def _safe_http_error(exc: HttpBackendError):
+    status = int(getattr(exc, "status_code", 500) or 500)
+    detail = _SAFE_ERROR_DETAILS.get(status, "Backend error.")
+    return status, detail
+
+
+def _result_error_http(result):
+    code = str((result or {}).get("code") or "")
+    text = str((result or {}).get("text") or "")
+    if code == "expired":
+        return 410, _SAFE_ERROR_DETAILS[410]
+    if code == "not_found":
+        return 404, _SAFE_ERROR_DETAILS[404]
+    if code == "already_used":
+        return 409, "Already used."
+    for status in (401, 403, 404, 409, 422, 423):
+        if code.startswith(f"http_{status}") or f" {status}" in code:
+            return status, _SAFE_ERROR_DETAILS[status]
+    if "401" in text and "http" in code:
+        return 401, _SAFE_ERROR_DETAILS[401]
+    return 400, "Invalid request."
 
 
 class ChatIn(BaseModel):
@@ -42,9 +90,14 @@ def _bearer(authorization: str | None) -> str:
 
 
 def create_app(backend_factory=None, service_factory=None, llm=None, search_fn=None):
+    auto_llm = llm is None and service_factory is None
+    if auto_llm:
+        load_env()
     backend_factory = backend_factory or (lambda token: build_backend(token=token))
     if search_fn is None:
         search_fn = _default_search_fn()
+    if auto_llm:
+        llm = build_llm_from_env()
     app = FastAPI()
     states = {}  # user_id -> {"service": AssistantService, "role": str}
 
@@ -55,9 +108,10 @@ def create_app(backend_factory=None, service_factory=None, llm=None, search_fn=N
             raise HTTPException(status_code=500, detail="Backend configuration error")
         try:
             me = backend.me()
-        except BackendError as e:
-            if "401" in str(e):
-                raise HTTPException(status_code=401, detail="Invalid or expired token")
+        except HttpBackendError as e:
+            status, detail = _safe_http_error(e)
+            raise HTTPException(status_code=status, detail=detail)
+        except BackendError:
             raise HTTPException(status_code=502, detail="Backend error")
         return backend, me
 
@@ -96,20 +150,39 @@ def create_app(backend_factory=None, service_factory=None, llm=None, search_fn=N
     @app.post("/chat")
     def chat(body: ChatIn, authorization: str | None = Header(default=None)):
         svc, user = _get_state(authorization, body.role)
-        return svc.handle_message(user, body.message)
+        if getattr(svc, "llm", "SENTINEL") is None:
+            raise HTTPException(status_code=503, detail="Model is not configured. Set LLM_API_KEY and LLM_MODEL.")
+        try:
+            result = svc.handle_message(user, body.message)
+        except HttpBackendError as e:
+            status, detail = _safe_http_error(e)
+            raise HTTPException(status_code=status, detail=detail)
+        except BackendError:
+            raise HTTPException(status_code=502, detail="Backend error")
+        if isinstance(result, dict) and result.get("type") == "error":
+            code = str(result.get("code") or "")
+            if code.startswith("http_") or code in {"expired", "not_found", "already_used"}:
+                status, detail = _result_error_http(result)
+                raise HTTPException(status_code=status, detail=detail)
+            if code == "model_not_configured":
+                raise HTTPException(status_code=503, detail="Model is not configured. Set LLM_API_KEY and LLM_MODEL.")
+            # never expose raw backend/token-bearing details
+            safe = {"type": "error", "code": "error", "text": "Request could not be completed."}
+            return safe
+        return result
 
     def _confirm_like(body: ConfirmIn, authorization: str | None, action: str):
         svc, user = _get_state(authorization, None)
-        result = svc.confirm(user, body.pending_id) if action == "confirm" else svc.cancel(user, body.pending_id)
+        try:
+            result = svc.confirm(user, body.pending_id) if action == "confirm" else svc.cancel(user, body.pending_id)
+        except HttpBackendError as e:
+            status, detail = _safe_http_error(e)
+            raise HTTPException(status_code=status, detail=detail)
+        except BackendError:
+            raise HTTPException(status_code=502, detail="Backend error")
         if result.get("type") == "error":
-            code = result.get("code")
-            if code == "expired":
-                raise HTTPException(status_code=410, detail=result.get("text", "Confirmation expired"))
-            if code == "not_found":
-                raise HTTPException(status_code=404, detail=result.get("text", "Not found"))
-            if code == "already_used":
-                raise HTTPException(status_code=409, detail=result.get("text", "Already used"))
-            raise HTTPException(status_code=400, detail=result.get("text", "Invalid confirmation"))
+            status, detail = _result_error_http(result)
+            raise HTTPException(status_code=status, detail=detail)
         return result
 
     @app.post("/confirm")

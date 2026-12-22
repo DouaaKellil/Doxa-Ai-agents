@@ -410,6 +410,15 @@ class AssistantService:
             self.audit.log("model_request", user, None, {"tools_hash": _tools_hash(tools)}, version)
             sys_text = system_prompt(user, self._current_day())
             tool_choice = "required" if step == 0 and tools else None
+            if self.llm is None:
+                del hist[mark:]
+                if prev_task_start is None:
+                    self.task_start.pop(user.id, None)
+                else:
+                    self.task_start[user.id] = prev_task_start
+                self.audit.log("model_not_configured", user)
+                return {"type": "error", "code": "model_not_configured",
+                        "text": "Model is not configured. Set LLM_API_KEY and LLM_MODEL."}
             try:
                 reply = self.llm.chat(sys_text, hist, tools,
                                        max_tokens=self.max_answer_tokens,
@@ -507,6 +516,48 @@ class AssistantService:
         meaningful = [t for t in tokens if t not in stop and not re.fullmatch(r"r-\d+", t)]
         return bool(meaningful)
 
+    @staticmethod
+    def _present(value):
+        return value is not None and str(value).strip() != ""
+
+    def _draft_hybrid_missing(self, args):
+        # Real backend requires full fields on create and min lengths; ask user, never invent.
+        required = ["title", "reason", "positions", "location", "responsibilities"]
+        missing = []
+        is_create = not args.get("request_id")
+        for name in required:
+            if is_create and not self._present(args.get(name)):
+                missing.append(name)
+            elif not is_create and name in args and not self._present(args.get(name)):
+                missing.append(name)
+        # responsibilities min length (backend enforces >= 100 chars)
+        resp = args.get("responsibilities")
+        if resp is not None and str(resp).strip() != "" and len(str(resp).strip()) < 100:
+            if "responsibilities" not in missing:
+                missing.append("responsibilities (min 100 characters)")
+        elif is_create and (resp is None or str(resp).strip() == ""):
+            if "responsibilities" not in missing:
+                missing.append("responsibilities (min 100 characters)")
+        # positions must be a positive whole number
+        if "positions" in args and args.get("positions") is not None:
+            try:
+                pos = int(args.get("positions"))
+                if isinstance(args.get("positions"), bool) or pos < 1:
+                    if "positions" not in missing:
+                        missing.append("positions")
+            except (TypeError, ValueError):
+                if "positions" not in missing:
+                    missing.append("positions")
+        elif is_create:
+            if "positions" not in missing:
+                missing.append("positions")
+        # keep unique order
+        out = []
+        for m in missing:
+            if m not in out:
+                out.append(m)
+        return out
+
     def _run_call(self, user, call):
         spec = REGISTRY.get(call.name)
         d = policy.check(user, spec, call.args, self.backend)
@@ -519,6 +570,16 @@ class AssistantService:
                 return {"error": "missing_params", "missing": d.missing,
                         "instruction": "Ask the user for these values. Do not guess."}, None
             return {"error": d.code, "reason": d.reason}, None
+
+        if spec.name == "save_request_draft" and getattr(self.backend, "hybrid", False):
+            missing = self._draft_hybrid_missing(d.args or {})
+            if missing:
+                self.audit.log("denied", user, call.name, call.args, "missing")
+                self.awaiting_details[user.id] = True
+                if self.task_turns.get(user.id, 0) <= 0:
+                    self.task_turns[user.id] = self.followup_turns
+                return {"error": "missing_params", "missing": missing,
+                        "instruction": "Ask the user for these values. Do not guess or pad text."}, None
 
         # HR reason guard: ask_clarification/deny_request must use a reason that
         # actually appears in the user's messages for this task (no invented reason).

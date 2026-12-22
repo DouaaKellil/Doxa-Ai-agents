@@ -66,8 +66,8 @@ def tool_results(svc, user):
 
 
 def test_tools_for_role_isolation():
-    assert {s.name for s in tools_for("manager")} == MANAGER_TOOLS | {"ask_user"}
-    assert {s.name for s in tools_for("hr")} == HR_TOOLS | {"ask_user"}
+    assert {s.name for s in tools_for("manager")} == MANAGER_TOOLS | {"ask_user", "reply"}
+    assert {s.name for s in tools_for("hr")} == HR_TOOLS | {"ask_user", "reply"}
     for role in ("recruiter", "internal_evaluator", "assessor"):
         names = {s.name for s in tools_for(role)}
         assert not (names & ALL_NEW_TOOLS), role

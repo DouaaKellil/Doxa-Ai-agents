@@ -274,11 +274,11 @@ REGISTRY = {
         ToolSpec(
             name="out_of_scope",
             description=(
-                "Call this ONLY when the user's message is clearly unrelated to Doxa recruitment work "
-                "(for example weather, jokes, general coding, or personal chat). Do not call it for "
-                "recruitment work requests, incomplete or unclear recruitment requests, or answers "
-                "to the assistant's questions about a recruitment task. It returns a fixed reply and "
-                "stops the turn."
+                "Call this ONLY for messages unrelated to recruitment (for example weather, jokes, "
+                "general coding, capitals, or personal chat). Do NOT call it for recruitment work "
+                "requests, refusals of disallowed recruitment actions (such as approving without HR "
+                "or hiring directly), unclear recruitment requests, or answers to follow-up "
+                "questions — use reply or ask_user instead. It returns a fixed reply and stops the turn."
             ),
             properties={},
             required=[],
@@ -287,13 +287,27 @@ REGISTRY = {
             fn=lambda b, **a: {"status": "out_of_scope"},
         ),
         ToolSpec(
+            name="reply",
+            description=(
+                "Answer, refuse, or explain in text for recruitment-related requests when no action "
+                "or read tool applies (for example refusing to approve without HR, explaining role "
+                "limits, or replying politely). Never records a strike. Do not use this for messages "
+                "unrelated to recruitment; use out_of_scope for those."
+            ),
+            properties={"message": "Short text reply, explanation, or refusal for the user."},
+            required=["message"],
+            kind="read", risk="internal",
+            roles={"internal_evaluator", "recruiter", "assessor", "manager", "hr"},
+            fn=lambda b, user=None, search=None, message="": {"status": "reply", "message": message},
+        ),
+        ToolSpec(
             name="ask_user",
             description=(
-                "Ask the user one short clarifying question or give a brief refusal/reply when "
-                "no other recruitment tool applies. Do not use this for unrelated off-topic "
+                "Ask the user one short clarifying question when a required recruitment value is "
+                "missing or unclear. Never records a strike. Do not use this for unrelated off-topic "
                 "requests; use out_of_scope for those."
             ),
-            properties={"message": "Short clarifying question or brief reply for the user."},
+            properties={"message": "Short clarifying question for the user."},
             required=["message"],
             kind="read", risk="internal",
             roles={"internal_evaluator", "recruiter", "assessor", "manager", "hr"},

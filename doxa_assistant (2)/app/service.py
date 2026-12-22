@@ -450,6 +450,16 @@ class AssistantService:
                     self.awaiting_details[user.id] = True
                 self.audit.log("ask_user", user, ask.name, ask.args)
                 return self._finish(user, {"type": "message", "text": msg})
+            rep = next((c for c in reply.tool_calls if c.name == "reply"), None)
+            if rep is not None:
+                msg = str((rep.args or {}).get("message") or "").strip()
+                hist[-1]["tool_calls"] = [rep]
+                hist.append({"role": "tool", "tool_call_id": rep.id,
+                             "content": json.dumps({"status": "reply"})})
+                if "?" in msg:
+                    self.awaiting_details[user.id] = True
+                self.audit.log("reply", user, rep.name, rep.args)
+                return self._finish(user, {"type": "message", "text": msg})
             for call in reply.tool_calls:
                 result, card = self._run_call(user, call)
                 hist.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})

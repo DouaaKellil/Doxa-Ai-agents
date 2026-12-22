@@ -61,19 +61,20 @@ def test_prompts_config_lists_five_staff_roles_on_v1():
         "manager",
         "hr",
     }
-    assert all(v == "v1" for v in config.values())
+    for role in ("recruiter", "internal_evaluator", "assessor", "manager"):
+        assert config[role] == "v1", role
     assert active_version("manager") == "v1"
-    assert active_version("hr") == "v1"
+    assert active_version("hr") == "hr_v2"
 
 
 def test_manager_and_hr_pass_role_gate():
-    for user in (User("mgr-1", "manager"), User("hr-1", "hr")):
+    for user, expected_version in ((User("mgr-1", "manager"), "v1"), (User("hr-1", "hr"), "hr_v2")):
         svc, llm = make()
         out = svc.handle_message(user, "What can you help me with?")
 
         assert out["type"] == "message"
         assert llm.calls == 1
         assert any(
-            e["event"] == "model_request" and e["outcome"] == "v1"
+            e["event"] == "model_request" and e["outcome"] == expected_version
             for e in svc.audit.events
         )

@@ -610,10 +610,14 @@ REGISTRY = {
         ),
         ToolSpec(
             name="ask_clarification",
-            description="Return a SUBMITTED hiring request to the manager for more details (status becomes NEEDS_INFO). Requires HR's own reason.",
+            description=(
+                "Return a SUBMITTED hiring request to the manager for more details (status becomes NEEDS_INFO). "
+                "Requires HR's own reason copied from the user's message. Never write or invent the reason yourself; "
+                "if HR gave no reason, call ask_user to ask for one first."
+            ),
             properties={
                 "request_id": "Hiring request id, for example 'R-2'.",
-                "reason": "HR's own reason describing what needs clarification.",
+                "reason": "HR's own reason from the user's message. Never write or invent it yourself.",
             },
             required=["request_id", "reason"],
             kind="write", risk="internal",
@@ -627,10 +631,14 @@ REGISTRY = {
         ),
         ToolSpec(
             name="deny_request",
-            description="Deny a SUBMITTED hiring request (status becomes DENIED). Requires HR's own reason.",
+            description=(
+                "Deny a SUBMITTED hiring request (status becomes DENIED). "
+                "Requires HR's own reason copied from the user's message. Never write or invent the reason yourself; "
+                "if HR gave no reason, call ask_user to ask for one first."
+            ),
             properties={
                 "request_id": "Hiring request id, for example 'R-2'.",
-                "reason": "HR's own reason for denying the request.",
+                "reason": "HR's own reason from the user's message. Never write or invent it yourself.",
             },
             required=["request_id", "reason"],
             kind="write", risk="internal",

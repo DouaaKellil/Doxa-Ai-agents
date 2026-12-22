@@ -193,7 +193,7 @@ def test_hr_confirm_records_authenticated_hr_id_in_history():
     svc, _ = make([
         LLMReply(tool_calls=[call("ask_clarification", request_id="R-2", reason="Need timeline")]),
     ])
-    out = svc.handle_message(HANANE, "Ask Nadia for timeline on R-2")
+    out = svc.handle_message(HANANE, "Ask Nadia for timeline on R-2. Reason: Need timeline")
     assert out["type"] == "confirm"
     assert "NEEDS_INFO" in out["cards"][0]["summary"]
     assert "Need timeline" in out["cards"][0]["summary"]

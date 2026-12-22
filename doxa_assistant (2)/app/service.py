@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import re
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -473,6 +474,39 @@ class AssistantService:
         self.audit.log("step_cap", user)
         return self._finish(user, {"type": "message", "text": "I could not finish this. Please rephrase, or do it from the page."})
 
+    def _task_user_text(self, user):
+        hist = self.history.get(user.id, [])
+        start = self.task_start.get(user.id, 0)
+        parts = []
+        for m in hist[start:]:
+            if m.get("role") == "user":
+                parts.append(m.get("content") or "")
+        return "\n".join(parts)
+
+    def _reason_grounded(self, user, reason):
+        reason_norm = " ".join(str(reason or "").split()).strip().lower()
+        if not reason_norm:
+            return False
+        text_norm = " ".join(self._task_user_text(user).split()).lower()
+        # Whole-word sequence only (no partial matches like "on hold" inside "non holdout").
+        if not re.search(r"(?<![\w-])" + re.escape(reason_norm) + r"(?![\w-])", text_norm):
+            return False
+        # Reject echoes of the command/request id, not a real reason.
+        if reason_norm == text_norm:
+            return False
+        stop = {
+            "deny", "request", "ask", "clarification", "on", "for", "the", "a", "an",
+            "please", "to", "hr", "manager", "approve", "reject", "because", "reason",
+            "and", "of", "it", "this", "that", "is", "id",
+            # French command words (same echo guard)
+            "refuse", "refuser", "rejette", "rejeter", "demande", "demander",
+            "précisions", "la", "le", "les", "de", "des", "du", "pour", "sur",
+            "une", "un", "parce", "que", "raison", "motif", "svp",
+        }
+        tokens = re.findall(r"[\w-]+", reason_norm)
+        meaningful = [t for t in tokens if t not in stop and not re.fullmatch(r"r-\d+", t)]
+        return bool(meaningful)
+
     def _run_call(self, user, call):
         spec = REGISTRY.get(call.name)
         d = policy.check(user, spec, call.args, self.backend)
@@ -485,6 +519,18 @@ class AssistantService:
                 return {"error": "missing_params", "missing": d.missing,
                         "instruction": "Ask the user for these values. Do not guess."}, None
             return {"error": d.code, "reason": d.reason}, None
+
+        # HR reason guard: ask_clarification/deny_request must use a reason that
+        # actually appears in the user's messages for this task (no invented reason).
+        if spec.name in {"ask_clarification", "deny_request"}:
+            reason = (d.args or {}).get("reason")
+            if not self._reason_grounded(user, reason):
+                self.audit.log("denied", user, call.name, call.args, "missing")
+                self.awaiting_details[user.id] = True
+                if self.task_turns.get(user.id, 0) <= 0:
+                    self.task_turns[user.id] = self.followup_turns
+                return {"error": "missing_params", "missing": ["reason"],
+                        "instruction": "Ask the user for these values. Do not guess."}, None
 
         if spec.kind == "read":
             try:

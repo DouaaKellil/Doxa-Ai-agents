@@ -354,7 +354,7 @@ REGISTRY = {
             hybrid_safe=False,
             description=(
                 "Search candidate CVs by skill or experience. Returns compact suggestions with a "
-                "short quote and page number, only for CVs the user may access. Never returns full "
+                "short quote and source, only for CVs the user may access. Never returns full "
                 "CV text and never rejects a candidate."
             ),
             properties={"query": "What to look for in the CVs, for example 'kubernetes experience'."},

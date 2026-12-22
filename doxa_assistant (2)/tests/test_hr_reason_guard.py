@@ -46,7 +46,7 @@ def test_hr_reason_tool_descriptions_forbid_inventing_reason():
 
 
 def test_hr_reason_guard_adds_new_snapshot_matching_registry():
-    snap_path = HISTORY_DIR / "tools_hr_reason_guard.json"
+    snap_path = HISTORY_DIR / "tools_cv_search_source.json"
     assert snap_path.exists()
     data = json.loads(snap_path.read_text(encoding="utf-8"))
     canonical = json.dumps(

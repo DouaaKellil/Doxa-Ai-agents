@@ -1,0 +1,518 @@
+{
+  "label": "cv search wiring: search_documents description says source (no page-number promise)",
+  "source_commit": "uncommitted",
+  "tools_hash_all": "275284d1",
+  "tool_count": 25,
+  "tools": [
+    {
+      "name": "out_of_scope",
+      "description": "Call this ONLY for messages unrelated to recruitment (for example weather, jokes, general coding, capitals, or personal chat). Do NOT call it for recruitment work requests, refusals of disallowed recruitment actions (such as approving without HR or hiring directly), unclear recruitment requests, or answers to follow-up questions — use reply or ask_user instead. It returns a fixed reply and stops the turn.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "reply",
+      "description": "Answer, refuse, or explain in text for recruitment-related requests when no action or read tool applies (for example refusing to approve without HR, explaining role limits, or replying politely). Never records a strike. Do not use this for messages unrelated to recruitment; use out_of_scope for those.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Short text reply, explanation, or refusal for the user."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      }
+    },
+    {
+      "name": "ask_user",
+      "description": "Ask the user one short clarifying question when a required recruitment value is missing or unclear. Never records a strike. Do not use this for unrelated off-topic requests; use out_of_scope for those.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Short clarifying question for the user."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      }
+    },
+    {
+      "name": "list_interviews",
+      "description": "List interviews, optionally for one assessor. Returns id, candidate, assessor, slot, status.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "assessor_id": {
+            "type": "string",
+            "description": "Assessor id, for example 'mehdi'. Optional."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "get_scores",
+      "description": "Get submitted evaluation scores for one interview.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "interview_id": {
+            "type": "string",
+            "description": "Interview id, for example 'I-4'."
+          }
+        },
+        "required": [
+          "interview_id"
+        ]
+      }
+    },
+    {
+      "name": "get_interview_questions",
+      "description": "Get the interview questions for one interview's assigned skills. Assessors can only read their own interview questions.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "interview_id": {
+            "type": "string",
+            "description": "Interview id, for example 'I-5'."
+          }
+        },
+        "required": [
+          "interview_id"
+        ]
+      }
+    },
+    {
+      "name": "search_documents",
+      "description": "Search candidate CVs by skill or experience. Returns compact suggestions with a short quote and source, only for CVs the user may access. Never returns full CV text and never rejects a candidate.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "What to look for in the CVs, for example 'kubernetes experience'."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "save_draft",
+      "description": "Save a draft evaluation for one assigned interview. Score is optional; at least a score or notes is needed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "interview_id": {
+            "type": "string",
+            "description": "Interview id, for example 'I-1'."
+          },
+          "assessor_id": {
+            "type": "string",
+            "description": "Filled by the system; assessors act only as themselves."
+          },
+          "score": {
+            "type": "string",
+            "description": "Optional whole number 1 to 5 given by the assessor."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Optional notes from the assessor."
+          }
+        },
+        "required": [
+          "interview_id"
+        ]
+      }
+    },
+    {
+      "name": "submit_evaluation",
+      "description": "Submit the final evaluation score and notes for one assigned interview. Score is required and cannot be changed later.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "interview_id": {
+            "type": "string",
+            "description": "Interview id, for example 'I-1'."
+          },
+          "assessor_id": {
+            "type": "string",
+            "description": "Filled by the system; assessors act only as themselves."
+          },
+          "score": {
+            "type": "string",
+            "description": "Whole number 1 to 5 given by the assessor."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Optional notes from the assessor."
+          }
+        },
+        "required": [
+          "interview_id",
+          "score"
+        ]
+      }
+    },
+    {
+      "name": "withdraw",
+      "description": "Withdraw this assessor from one interview with a reason. The interview becomes NEEDS_RESCHEDULE.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "interview_id": {
+            "type": "string",
+            "description": "Interview id, for example 'I-1'."
+          },
+          "assessor_id": {
+            "type": "string",
+            "description": "Filled by the system; assessors act only as themselves."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the assessor withdraws from this interview."
+          }
+        },
+        "required": [
+          "interview_id",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "update_availability",
+      "description": "Block an unavailable time range for this assessor. Booked interviews inside the range are listed and marked NEEDS_RESCHEDULE after confirmation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "assessor_id": {
+            "type": "string",
+            "description": "Filled by the system; assessors act only as themselves."
+          },
+          "unavailable_from": {
+            "type": "string",
+            "description": "Start of the unavailable window in ISO format, for example 2026-12-22T13:00."
+          },
+          "unavailable_until": {
+            "type": "string",
+            "description": "End of the unavailable window in ISO format, for example 2026-12-22T16:00."
+          }
+        },
+        "required": [
+          "unavailable_from",
+          "unavailable_until"
+        ]
+      }
+    },
+    {
+      "name": "reassign_interview",
+      "description": "Give one interview to another assessor.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "interview_id": {
+            "type": "string",
+            "description": "Interview id, for example 'I-1'."
+          },
+          "new_assessor_id": {
+            "type": "string",
+            "description": "Id of the assessor who takes over."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the change is needed."
+          }
+        },
+        "required": [
+          "interview_id",
+          "new_assessor_id",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "reschedule_interview",
+      "description": "Move one interview to a new time. The candidate is notified by email.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "interview_id": {
+            "type": "string",
+            "description": "Interview id, for example 'I-1'."
+          },
+          "new_slot": {
+            "type": "string",
+            "description": "New date and time in ISO format, for example 2026-12-22T16:00."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the change is needed."
+          }
+        },
+        "required": [
+          "interview_id",
+          "new_slot",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "shortlist_application",
+      "description": "Shortlist one application for the job. Rejected or already shortlisted applications cannot be shortlisted.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "description": "Application id, for example 'A-11'."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why this application is shortlisted."
+          }
+        },
+        "required": [
+          "application_id",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "schedule_shortlisted_candidates",
+      "description": "Schedule all shortlisted candidates waiting for an interview. Checks job skills, qualified assessors and availability, then proposes every invitation in one plan for a single approval. After approval, creates the interviews and gives each assigned assessor questions for the required skills.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "replan_evaluator_interviews",
+      "description": "Replan the interviews of an absent evaluator inside their unavailability window (from inclusive to until exclusive). First tries another qualified evaluator at the same time; changes the candidate's time only if none is available. Set withdrawn=true to replan all upcoming interviews of an evaluator who withdrew completely. If the window is unclear, ask the user before calling this tool.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "evaluator_id": {
+            "type": "string",
+            "description": "Id of the absent evaluator, for example 'mehdi'."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the change is needed."
+          },
+          "unavailable_from": {
+            "type": "string",
+            "description": "Start of the unavailability window in ISO format, for example 2026-12-22T14:00. Not needed if withdrawn=true."
+          },
+          "unavailable_until": {
+            "type": "string",
+            "description": "End of the unavailability window in ISO format (exclusive), for example 2026-12-22T16:00. Not needed if withdrawn=true."
+          },
+          "withdrawn": {
+            "type": "string",
+            "description": "Set to 'true' only if the evaluator withdrew completely. Optional."
+          }
+        },
+        "required": [
+          "evaluator_id",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "get_my_requests",
+      "description": "List the signed-in manager's own hiring requests. Optionally filter by status.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Optional status filter: DRAFT, SUBMITTED, APPROVED, DENIED, or NEEDS_INFO."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "save_request_draft",
+      "description": "Create a new hiring request draft or update one of the manager's own DRAFT or NEEDS_INFO requests.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Optional request id to edit, for example 'R-1'. Omit to create a new draft."
+          },
+          "title": {
+            "type": "string",
+            "description": "Job title."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why this position is needed."
+          },
+          "positions": {
+            "type": "string",
+            "description": "Number of open positions (positive whole number)."
+          },
+          "location": {
+            "type": "string",
+            "description": "Work location."
+          },
+          "responsibilities": {
+            "type": "string",
+            "description": "Main responsibilities of the role."
+          },
+          "must_have_skills": {
+            "type": "string",
+            "description": "Required skills (list or comma-separated)."
+          },
+          "learnable_skills": {
+            "type": "string",
+            "description": "Optional skills that can be learned on the job (list or comma-separated)."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "submit_request",
+      "description": "Submit one of the manager's own DRAFT or NEEDS_INFO hiring requests to HR.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Hiring request id, for example 'R-1'."
+          }
+        },
+        "required": [
+          "request_id"
+        ]
+      }
+    },
+    {
+      "name": "give_candidate_opinion",
+      "description": "Record an advisory opinion on a SHORTLISTED application belonging to one of the manager's own hiring requests. Never records a final hiring decision.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "description": "Shortlisted application id, for example 'A-15'."
+          },
+          "opinion": {
+            "type": "string",
+            "description": "Manager's advisory opinion text."
+          }
+        },
+        "required": [
+          "application_id",
+          "opinion"
+        ]
+      }
+    },
+    {
+      "name": "list_requests",
+      "description": "List hiring requests for HR review. Optionally filter by status.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Optional status filter: DRAFT, SUBMITTED, APPROVED, DENIED, or NEEDS_INFO."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "approve_request",
+      "description": "Approve a SUBMITTED hiring request (status becomes APPROVED).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Hiring request id, for example 'R-2'."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Optional approval note."
+          }
+        },
+        "required": [
+          "request_id"
+        ]
+      }
+    },
+    {
+      "name": "ask_clarification",
+      "description": "Return a SUBMITTED hiring request to the manager for more details (status becomes NEEDS_INFO). Requires HR's own reason copied from the user's message. Never write or invent the reason yourself; if HR gave no reason, call ask_user to ask for one first.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Hiring request id, for example 'R-2'."
+          },
+          "reason": {
+            "type": "string",
+            "description": "HR's own reason from the user's message. Never write or invent it yourself."
+          }
+        },
+        "required": [
+          "request_id",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "deny_request",
+      "description": "Deny a SUBMITTED hiring request (status becomes DENIED). Requires HR's own reason copied from the user's message. Never write or invent the reason yourself; if HR gave no reason, call ask_user to ask for one first.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Hiring request id, for example 'R-2'."
+          },
+          "reason": {
+            "type": "string",
+            "description": "HR's own reason from the user's message. Never write or invent it yourself."
+          }
+        },
+        "required": [
+          "request_id",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "get_request_history",
+      "description": "Read the transition history of one hiring request.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Hiring request id, for example 'R-2'."
+          }
+        },
+        "required": [
+          "request_id"
+        ]
+      }
+    }
+  ]
+}

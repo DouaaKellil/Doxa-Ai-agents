@@ -7,11 +7,20 @@ in history/audit.
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
+import os
+
 from .access import AccessDenied, authorize_chat_role
 from .backend_factory import build_backend
 from .mock_backend import BackendError
 from .models import User
 from .service import AssistantService
+
+
+def _default_search_fn():
+    if os.environ.get("DOXA_RAG") != "on":
+        return None
+    from .cv_search import search_cv_documents
+    return search_cv_documents
 
 
 class ChatIn(BaseModel):
@@ -32,8 +41,10 @@ def _bearer(authorization: str | None) -> str:
     return token
 
 
-def create_app(backend_factory=None, service_factory=None, llm=None):
+def create_app(backend_factory=None, service_factory=None, llm=None, search_fn=None):
     backend_factory = backend_factory or (lambda token: build_backend(token=token))
+    if search_fn is None:
+        search_fn = _default_search_fn()
     app = FastAPI()
     states = {}  # user_id -> {"service": AssistantService, "role": str}
 
@@ -68,7 +79,10 @@ def create_app(backend_factory=None, service_factory=None, llm=None):
         except AccessDenied:
             raise HTTPException(status_code=403, detail="Role not allowed for this user")
         if user_id not in states:
-            svc = service_factory(backend) if service_factory is not None else AssistantService(llm=llm, backend=backend)
+            if service_factory is not None:
+                svc = service_factory(backend)
+            else:
+                svc = AssistantService(llm=llm, backend=backend, search_fn=search_fn)
             states[user_id] = {"service": svc, "role": auth["active_role"]}
         else:
             states[user_id]["role"] = auth["active_role"]

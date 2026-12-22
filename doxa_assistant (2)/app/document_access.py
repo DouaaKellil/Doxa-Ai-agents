@@ -39,7 +39,11 @@ def search_documents(user, query, backend, search_fn):
         return {"results": [], "denied": False, "error": "search_unavailable",
                 "reason": "CV search is unavailable right now."}
     # Retrieval is filtered to the allowed candidates before anything is read.
-    passages = search_fn(query, candidate_ids=sorted(allowed_candidates))
+    try:
+        passages = search_fn(query, candidate_ids=sorted(allowed_candidates))
+    except Exception:
+        return {"results": [], "denied": False, "error": "search_unavailable",
+                "reason": "CV search is unavailable right now."}
 
     cand_to_apps = _candidate_applications(backend)
     results = []
@@ -52,6 +56,7 @@ def search_documents(user, query, backend, search_fn):
             "application_id": app_ids[0] if app_ids else None,
             "candidate_id": candidate_id,
             "suggestion": _clean(passage.get("suggestion", "")),
+            "source": _clean(passage.get("source", "")) or None,
             "quote": _clean(passage.get("text", ""))[:MAX_QUOTE_CHARS],
             "page": passage.get("page"),
         })

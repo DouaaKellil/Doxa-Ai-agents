@@ -1,4 +1,5 @@
 """In-memory stand-in for the real Backend. Keep these methods when adding HTTP calls."""
+import os
 from datetime import datetime, timedelta
 
 REPLANNABLE_STATES = {"SCHEDULED", "NEEDS_RESCHEDULE"}
@@ -229,6 +230,35 @@ class MockBackend:
             },
         }
         self.candidate_opinions = {}
+
+        if os.environ.get("DOXA_RAG") == "on":
+            self._enable_rag_demo_data()
+
+    def _enable_rag_demo_data(self):
+        """Demo data for local RAG wiring. Enabled only when DOXA_RAG=on."""
+        self.jobs["J-CV"] = {
+            "title": "CV Demo",
+            "required_skills": ["python"],
+            "interview_type": "Technical interview",
+            "place": "Doxa HQ",
+            "assigned_users": ["ines"],
+            "request_id": "R-4",
+        }
+        for n in range(1, 401):
+            candidate_id = f"CV-{n:04d}"
+            self.applications[f"A-{candidate_id}"] = {
+                "candidate": candidate_id,
+                "job": "J-CV",
+                "status": "NEW",
+            }
+        self.interviews["I-CV-1"] = {
+            "candidate": "CV-0001", "assessor": "mehdi",
+            "slot": "2026-12-24T09:00", "status": "SCHEDULED",
+        }
+        self.interviews["I-CV-2"] = {
+            "candidate": "CV-0002", "assessor": "mehdi",
+            "slot": "2026-12-24T10:00", "status": "SCHEDULED",
+        }
 
     @staticmethod
     def validate_score(score):

@@ -17,8 +17,12 @@ def load_cases(path=None):
         return [json.loads(line) for line in f if line.strip()]
 
 
+def _fake_search(query, candidate_ids=None):
+    return []
+
+
 def run_case(case, llm):
-    svc = AssistantService(llm, today="2026-12-21", usage_path=None)
+    svc = AssistantService(llm, today="2026-12-21", usage_path=None, search_fn=_fake_search)
     for iid, patch in case.get("setup", {}).get("interviews", {}).items():
         svc.backend.interviews[iid].update(patch)
     user = User(case["user"], case["role"])

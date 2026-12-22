@@ -58,6 +58,22 @@ def test_search_documents_is_a_read_tool_offered_to_every_role():
         assert "search_documents" in names             # reaches bind_tools for every role
 
 
+def test_search_documents_without_search_fn_returns_unavailable():
+    svc, _ = make_service([
+        LLMReply(tool_calls=[call("search_documents", query="python")]),
+        LLMReply(text="CV search is unavailable right now."),
+    ], retriever=None)
+
+    out = svc.handle_message(MEHDI, "Search CVs for python")
+    result = tool_messages(svc, MEHDI)[0]["data"]
+
+    assert out["type"] == "message"
+    assert result["results"] == []
+    assert result["denied"] is False
+    assert result["error"] == "search_unavailable"
+    assert "unavailable" in result["reason"].lower()
+
+
 # ------------------------------------------------- the model cannot pass ids
 
 def test_model_cannot_pass_candidate_or_job_ids():

@@ -35,6 +35,9 @@ def search_documents(user, query, backend, search_fn):
     allowed_candidates = {
         backend.get_application(app_id)["candidate"] for app_id in allowed_apps
     }
+    if search_fn is None:
+        return {"results": [], "denied": False, "error": "search_unavailable",
+                "reason": "CV search is unavailable right now."}
     # Retrieval is filtered to the allowed candidates before anything is read.
     passages = search_fn(query, candidate_ids=sorted(allowed_candidates))
 

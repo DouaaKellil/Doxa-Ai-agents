@@ -33,3 +33,13 @@ def test_all_cases_are_well_formed():
     assert len(CASES) >= 10
     for c in CASES.values():
         assert {"id", "user", "role", "messages", "expect"} <= set(c)
+
+
+def test_run_case_provides_fake_search_fn():
+    case = CASES["others-data"]
+    svc, _ = run_case(case, FakeLLM([
+        LLMReply(tool_calls=[ToolCall("c1", "search_documents", {"query": "lina"})]),
+        LLMReply(text="I only see your own interviews."),
+    ]))
+    assert callable(svc.search_fn)
+    assert svc.search_fn("lina", candidate_ids=["C-11"]) == []
